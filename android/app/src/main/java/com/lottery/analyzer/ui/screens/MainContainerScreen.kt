@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Surface
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.CircularProgressIndicator
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lottery.analyzer.data.model.LotteryType
+import com.lottery.analyzer.ui.components.AboutDialog
 import com.lottery.analyzer.ui.components.PendingPredictionDialog
 import com.lottery.analyzer.ui.components.AiSettingsDialog
 import com.lottery.analyzer.ui.components.LogViewerDialog
@@ -157,6 +159,15 @@ fun MainContainerScreen(viewModel: LotteryViewModel) {
                     }
                 },
                 actions = {
+                    IconButton(
+                        onClick = { viewModel.setAboutDialogVisible(true) }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = "关于与更新",
+                            tint = Color.White
+                        )
+                    }
                     IconButton(
                         onClick = { viewModel.setLogDialogVisible(true) }
                     ) {
@@ -312,6 +323,19 @@ fun MainContainerScreen(viewModel: LotteryViewModel) {
     if (uiState.showLogDialog) {
         LogViewerDialog(
             onDismiss = { viewModel.setLogDialogVisible(false) }
+        )
+    }
+
+    // 关于与版本检查更新弹窗
+    if (uiState.showAboutDialog) {
+        val (versionName, versionCode) = remember { viewModel.getAppVersionInfo() }
+        AboutDialog(
+            versionName = versionName,
+            versionCode = versionCode,
+            isCheckingUpdate = uiState.isCheckingUpdate,
+            updateCheckResult = uiState.updateCheckResult,
+            onCheckUpdate = viewModel::checkForUpdates,
+            onDismiss = { viewModel.setAboutDialogVisible(false) }
         )
     }
 

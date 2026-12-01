@@ -1,10 +1,14 @@
 package com.lottery.analyzer.ui.viewmodel
 
 import android.app.Application
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import com.lottery.analyzer.data.model.*
+import com.lottery.analyzer.data.update.AppUpdateCheckResult
+import com.lottery.analyzer.data.update.AppUpdateChecker
 import com.lottery.analyzer.data.db.AiSettingsStore
 import com.lottery.analyzer.data.repository.LotteryRepositoryContract
 import java.time.Instant
@@ -103,6 +107,10 @@ data class LotteryUiState(
     val aiTestMessage: String? = null,
     val showAiSettingsDialog: Boolean = false,
     val showLogDialog: Boolean = false,
+    // 关于与版本更新状态
+    val showAboutDialog: Boolean = false,
+    val isCheckingUpdate: Boolean = false,
+    val updateCheckResult: AppUpdateCheckResult? = null,
     // 缩水与旋转矩阵状态
     val kl8PlayType: Kl8PlayType = Kl8PlayType.XUAN_TEN,
     val shrinkSelectedBalls: Set<Int> = emptySet(),
@@ -138,7 +146,8 @@ class LotteryViewModel @JvmOverloads constructor(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val recommendationClient: AiRecommendationClient? = null,
-    private val archiveStore: MemoryArchiveStore = AndroidMemoryArchiveStore(application)
+    private val archiveStore: MemoryArchiveStore = AndroidMemoryArchiveStore(application),
+    private val updateChecker: AppUpdateChecker = AppUpdateChecker()
 ) : AndroidViewModel(application) {
 
     private val aiService = AiLotteryService()
@@ -768,6 +777,62 @@ class LotteryViewModel @JvmOverloads constructor(
      */
     fun setLogDialogVisible(visible: Boolean) {
         _uiState.value = _uiState.value.copy(showLogDialog = visible)
+    }
+
+    /**
+     * 显示/关闭 关于与更新弹窗
+     */
+    fun setAboutDialogVisible(visible: Boolean) {
+        _uiState.value = _uiState.value.copy(showAboutDialog = visible)
+    }
+
+    /**
+     * 读取当前安装包的版本名称与版本号
+     */
+    fun getAppVersionInfo(): Pair<String, Long> {
+        val app = getApplication<Application>()
+        return try {
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                app.packageManager.getPackageInfo(
+                    app.packageName,
+                    PackageManager.PackageInfoFlags.of(0)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                app.packageManager.getPackageInfo(app.packageName, 0)
+            }
+            val name = info.versionName ?: "1.0.0"
+            val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+            name to code
+        } catch (_: Exception) {
+            "1.0.0" to 1L
+        }
+    }
+
+    /**
+     * 检查 GitHub Releases 是否有新版本
+     */
+    fun checkForUpdates() {
+        if (_uiState.value.isCheckingUpdate) return
+        val (currentVersion, _) = getAppVersionInfo()
+        _uiState.value = _uiState.value.copy(
+            isCheckingUpdate = true,
+            updateCheckResult = null
+        )
+        viewModelScope.launch {
+            val result = withContext(ioDispatcher) {
+                updateChecker.checkForUpdate(currentVersion)
+            }
+            _uiState.value = _uiState.value.copy(
+                isCheckingUpdate = false,
+                updateCheckResult = result
+            )
+        }
     }
 
     /**
