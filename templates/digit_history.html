@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ info.title }}历史数据</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: {{ info.bg_gradient }};
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header {
+            background: white;
+            padding: 25px 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 20px;
+        }
+        .data-card {
+            background: white;
+            padding: 25px 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .header h1 {
+            color: {{ info.primary_color }};
+            font-size: 32px;
+            margin-bottom: 15px;
+        }
+        @media (max-width: 768px) {
+            .header h1 { font-size: 22px; }
+        }
+        .btn {
+            padding: 8px 18px;
+            border: none;
+            border-radius: 18px;
+            text-decoration: none;
+            color: white;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+            background: linear-gradient(135deg, #2f80ed, #56ccf2);
+            display: inline-block;
+            transition: all 0.25s;
+        }
+        .btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.18); }
+        .btn-update { background: linear-gradient(135deg, #f093fb, #f5576c); }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px 10px; text-align: center; border-bottom: 1px solid #eee; }
+        th { background: #f8f9fa; color: #444; }
+        .ball-wrap { position: relative; display: inline-block; margin: 0 4px; }
+        .ball {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            font-weight: bold;
+            color: white;
+            background: radial-gradient(circle at 30% 30%, #ff6b6b, #c92a2a);
+        }
+        .miss-badge {
+            position: absolute;
+            top: -5px;
+            right: -6px;
+            background: #1e293b;
+            color: white;
+            font-size: 10px;
+            padding: 1px 4px;
+            border-radius: 8px;
+        }
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        .page-link {
+            padding: 6px 12px;
+            border-radius: 6px;
+            background: #f1f5f9;
+            color: #333;
+            text-decoration: none;
+        }
+        .page-link.active { background: {{ info.primary_color }}; color: white; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📜 {{ info.title }} - 历史开奖数据</h1>
+            {% set is_history_nav = true %}
+            {% include '_lottery_nav.html' %}
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <a href="/{{ info.code }}" class="btn">返回看板</a>
+                <a href="/{{ info.code }}/missing_groups" class="btn btn-update">📊 遗漏分组</a>
+                <button onclick="updateLatestData()" class="btn">🔄 更新最新数据</button>
+                <button onclick="updateAllHistory()" class="btn btn-update">📥 更新所有历史数据</button>
+            </div>
+        </div>
+
+        <div class="data-card">
+            {% if error %}
+            <p style="color:#c92a2a; margin-top:15px;">{{ error }}</p>
+            {% endif %}
+
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>期号</th>
+                            <th>开奖日期</th>
+                            <th>开奖号码（右上角为当期遗漏）</th>
+                            <th>奇偶比</th>
+                            <th>和值</th>
+                            <th>跨度</th>
+                            <th>最大遗漏</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in results %}
+                        <tr>
+                            <td><strong>{{ item.issue }}</strong></td>
+                            <td>{{ item.draw_date }}</td>
+                            <td>
+                                {% for ball in item.red_balls %}
+                                <span class="ball-wrap">
+                                    <span class="ball">{{ ball }}</span>
+                                    <span class="miss-badge">{{ item.red_balls_missing[loop.index0] }}</span>
+                                </span>
+                                {% endfor %}
+                            </td>
+                            <td>{{ item.odd_even }}</td>
+                            <td>{{ item.red_sum }}</td>
+                            <td>{{ item.span_value }}</td>
+                            <td>{{ item.max_red_missing }}</td>
+                            <td><a href="/{{ info.code }}/analysis/{{ item.issue }}" class="btn" style="padding:4px 12px;font-size:12px;">详情</a></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if total_pages > 1 %}
+            <div class="pagination">
+                {% if current_page > 1 %}
+                <a href="/{{ info.code }}/history?page={{ current_page - 1 }}" class="page-link">上一页</a>
+                {% endif %}
+                {% for p in range(start_page, end_page + 1) %}
+                <a href="/{{ info.code }}/history?page={{ p }}" class="page-link {% if p == current_page %}active{% endif %}">{{ p }}</a>
+                {% endfor %}
+                {% if current_page < total_pages %}
+                <a href="/{{ info.code }}/history?page={{ current_page + 1 }}" class="page-link">下一页</a>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        function postUpdate(url, btn, waitingText) {
+            const password = prompt('请输入操作口令：', '');
+            if (!password) {
+                alert('❌ 已取消操作');
+                return;
+            }
+            const original = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = waitingText;
+            fetch(url, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({password: password})
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    alert('✅ ' + data.message);
+                    location.reload();
+                } else {
+                    alert('❌ ' + (data.message || data.error));
+                    btn.disabled = false;
+                    btn.textContent = original;
+                }
+            })
+            .catch(err => {
+                alert('更新出错：' + err);
+                btn.disabled = false;
+                btn.textContent = original;
+            });
+        }
+
+        function updateLatestData() {
+            postUpdate('/{{ info.code }}/api/update_data', event.target, '更新中...');
+        }
+
+        function updateAllHistory() {
+            if (!confirm('全量同步可能需要 1~2 分钟，确定继续吗？')) return;
+            postUpdate('/{{ info.code }}/api/update_all_history', event.target, '同步中...');
+        }
+    </script>
+</body>
+</html>

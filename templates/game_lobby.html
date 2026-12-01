@@ -140,6 +140,45 @@
             transition: transform 0.4s;
         }
 
+        .fc3d-image {
+            background: linear-gradient(135deg, #2e7d32, #66bb6a);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .fc3d-image::before {
+            content: '🎲';
+            font-size: 5rem;
+            opacity: 0.85;
+            transition: transform 0.4s;
+        }
+
+        .pl3-image {
+            background: linear-gradient(135deg, #00695c, #26a69a);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .pl3-image::before {
+            content: '🎯';
+            font-size: 5rem;
+            opacity: 0.85;
+            transition: transform 0.4s;
+        }
+
+        .pl5-image {
+            background: linear-gradient(135deg, #6a1b9a, #ab47bc);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .pl5-image::before {
+            content: '🏆';
+            font-size: 5rem;
+            opacity: 0.85;
+            transition: transform 0.4s;
+        }
+
         .mb-image {
             background: linear-gradient(45deg, #1e3a8a, #064e3b);
             /* Placeholder for actual game screenshot */
@@ -410,6 +449,36 @@
             <div class="card-content">
                 <h2 class="card-title">福彩快乐8数据分析</h2>
                 <p class="card-desc">每日统计福彩快乐8开奖数据，提供号码奇偶比、和值指标、80个号码的高精度冷热号与历史遗漏走势图表。</p>
+                <div class="play-btn">进入分析</div>
+            </div>
+        </a>
+
+        <!-- 福彩3D数据分析 -->
+        <a href="/fc3d" class="game-card">
+            <div class="card-image fc3d-image"></div>
+            <div class="card-content">
+                <h2 class="card-title">福彩3D数据分析</h2>
+                <p class="card-desc">同步中国福利彩票 3D 官方开奖数据，提供百十个位展示、0~9 遗漏排行、奇偶比、和值、跨度与遗漏层级分组。</p>
+                <div class="play-btn">进入分析</div>
+            </div>
+        </a>
+
+        <!-- 体彩排列3数据分析 -->
+        <a href="/pl3" class="game-card">
+            <div class="card-image pl3-image"></div>
+            <div class="card-content">
+                <h2 class="card-title">体彩排列3数据分析</h2>
+                <p class="card-desc">同步中国体育彩票排列3官方开奖数据，提供百十个位展示、0~9 遗漏排行、奇偶比、和值、跨度与历史遗漏分组。</p>
+                <div class="play-btn">进入分析</div>
+            </div>
+        </a>
+
+        <!-- 体彩排列5数据分析 -->
+        <a href="/pl5" class="game-card">
+            <div class="card-image pl5-image"></div>
+            <div class="card-content">
+                <h2 class="card-title">体彩排列5数据分析</h2>
+                <p class="card-desc">同步中国体育彩票排列5官方开奖数据，提供万千百十个五位展示、0~9 遗漏统计、冷热号分析与历史遗漏分组。</p>
                 <div class="play-btn">进入分析</div>
             </div>
         </a>

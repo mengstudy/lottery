@@ -271,11 +271,7 @@
             <h1>🎱 快乐8数据分析与遗漏值统计</h1>
             <p style="color: #666; margin-top: 10px;">每日开奖：从80个号码中摇出20个红球（无蓝球）</p>
             
-            <div class="nav-buttons" style="margin-bottom: 20px;">
-                <a href="{{ url_for('kl8_index') }}" class="btn btn-primary">快乐8</a>
-                <a href="{{ url_for('ssq_index') }}" class="btn btn-ssq">双色球</a>
-                <a href="{{ url_for('dlt_index') }}" class="btn btn-dlt">大乐透</a>
-            </div>
+            {% include '_lottery_nav.html' %}
             
             {% if error %}
             <div class="error-message">

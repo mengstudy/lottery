@@ -19,6 +19,9 @@ from crawler.dlt_crawler import dlt_crawler
 from database.kl8_db_manager import kl8_db_manager
 from analyzer.kl8_stats_calculator import kl8_calculator
 from crawler.kl8_crawler import kl8_crawler
+from database.digit_db_manager import fc3d_db_manager, pl3_db_manager, pl5_db_manager
+from analyzer.digit_stats_calculator import fc3d_calculator, pl3_calculator, pl5_calculator
+from crawler.digit_crawler import fc3d_crawler, pl3_crawler, pl5_crawler
 from functools import wraps
 from analyzer.video_searcher import search_aggregate, decrypt_tvbox_config, search_stream_generator
 
@@ -1479,11 +1482,272 @@ def api_tvbox_sources():
         return jsonify({'success': False, 'message': f'获取TVBox配置失败: {str(e)}', 'sites': []})
 
 
+def register_digit_lottery(code, info, db_mgr, calc, crw):
+    """统一注册数字排列型彩种（福彩3D、排列3、排列5）页面与 API 路由"""
+    db_mgr.initialize()
+
+    def _index():
+        try:
+            latest_results = db_mgr.get_recent_results(1)
+            if not latest_results:
+                return render_template('digit_index.html', info=info, error="暂无数据，请先点击「立即更新」或「全量历史同步」")
+            latest = latest_results[0]
+            all_results = db_mgr.get_all_results(order_by='draw_date')
+            missing_stats = calc.calculate_missing_values(all_results)
+            if not missing_stats:
+                return render_template('digit_index.html', info=info, latest=latest, error="无法计算遗漏值")
+            latest_missing = missing_stats[-1]
+            ranking = calc.get_current_missing_ranking(latest_missing)
+            hot_numbers, cold_numbers = calc.classify_hot_cold_numbers(latest_missing)
+            analysis = calc.analyze_issue(latest, latest_missing)
+            return render_template(
+                'digit_index.html',
+                info=info,
+                latest=latest,
+                analysis=analysis.to_dict(),
+                red_ranking=ranking['red_ranking'],
+                hot_numbers=hot_numbers,
+                cold_numbers=cold_numbers,
+            )
+        except Exception as e:
+            return render_template('digit_index.html', info=info, error=f"加载数据失败：{str(e)}")
+
+    def _history():
+        page = request.args.get('page', 1, type=int)
+        per_page = 20
+        try:
+            all_results = db_mgr.get_all_results(order_by='draw_date')
+            results_list = [
+                {
+                    'issue': r['issue'],
+                    'red_balls': [r[f'red_{i}'] for i in range(1, info['ball_count'] + 1)],
+                    'draw_date': str(r['draw_date']),
+                    'region': r.get('region', ''),
+                }
+                for r in all_results
+            ]
+            missing_stats = calc.calculate_missing_values(results_list) if results_list else []
+            results_list.reverse()
+            total = len(results_list)
+            start_idx = (page - 1) * per_page
+            paginated = results_list[start_idx:start_idx + per_page]
+            for i, item in enumerate(paginated):
+                forward_idx = total - 1 - (start_idx + i)
+                if 0 <= forward_idx < len(missing_stats):
+                    analysis = calc.analyze_issue(item, missing_stats[forward_idx])
+                    item['odd_even'] = analysis.red_odd_even
+                    item['red_sum'] = analysis.red_sum
+                    item['span_value'] = analysis.span_value
+                    item['max_red_missing'] = analysis.max_red_missing
+                    item['red_balls_missing'] = analysis.red_missing_values
+                else:
+                    item['odd_even'] = '-'
+                    item['red_sum'] = 0
+                    item['span_value'] = 0
+                    item['max_red_missing'] = 0
+                    item['red_balls_missing'] = [0] * info['ball_count']
+            total_pages = (total + per_page - 1) // per_page
+            start_page = max(1, page - 4)
+            end_page = min(total_pages, start_page + 9)
+            return render_template(
+                'digit_history.html',
+                info=info,
+                results=paginated,
+                current_page=page,
+                total_pages=total_pages,
+                start_page=start_page,
+                end_page=end_page,
+                total=total,
+            )
+        except Exception as e:
+            return render_template(
+                'digit_history.html',
+                info=info,
+                error=f"加载历史数据失败：{str(e)}",
+                results=[],
+                current_page=page,
+                total_pages=0,
+                start_page=1,
+                end_page=0,
+                total=0,
+            )
+
+    def _analysis(issue):
+        try:
+            all_results = db_mgr.get_all_results(order_by='draw_date')
+            target = next((r for r in all_results if r['issue'] == issue), None)
+            if not target:
+                return render_template('digit_analysis.html', info=info, issue=issue, error=f"未找到期号 {issue} 的数据")
+            missing_stats = calc.calculate_missing_values(all_results)
+            target_missing = next((m for m in missing_stats if m.issue == issue), None)
+            if not target_missing:
+                return render_template('digit_analysis.html', info=info, issue=issue, error="无法计算该期遗漏数据")
+            analysis = calc.analyze_issue(target, target_missing)
+            number_details = [
+                {
+                    'pos': info['pos_labels'][i],
+                    'number': b,
+                    'missing': analysis.red_missing_values[i],
+                }
+                for i, b in enumerate(analysis.red_balls)
+            ]
+            return render_template(
+                'digit_analysis.html',
+                info=info,
+                issue=issue,
+                analysis=analysis.to_dict(),
+                number_details=number_details,
+            )
+        except Exception as e:
+            return render_template('digit_analysis.html', info=info, issue=issue, error=f"加载失败：{str(e)}")
+
+    def _missing_groups():
+        page = request.args.get('page', 1, type=int)
+        per_page = 20
+        try:
+            all_results = db_mgr.get_all_results(order_by='draw_date')
+            missing_stats = calc.calculate_missing_values(all_results)
+            issues = []
+            for idx in range(len(all_results) - 1, -1, -1):
+                r = all_results[idx]
+                stat = missing_stats[idx]
+                analysis = calc.analyze_issue(r, stat)
+                issues.append({
+                    'issue': r['issue'],
+                    'draw_date': str(r['draw_date']),
+                    'drawn_balls': analysis.red_balls,
+                    'drawn_set': set(analysis.red_balls),
+                    'groups': analysis.missing_groups,
+                })
+            total = len(issues)
+            start_idx = (page - 1) * per_page
+            paginated = issues[start_idx:start_idx + per_page]
+            total_pages = (total + per_page - 1) // per_page
+            return render_template(
+                'digit_missing_groups.html',
+                info=info,
+                issues=paginated,
+                current_page=page,
+                total_pages=total_pages,
+                start_page=max(1, page - 2),
+                end_page=min(total_pages, page + 2),
+                total_count=total,
+            )
+        except Exception as e:
+            return render_template('digit_missing_groups.html', info=info, issues=[], current_page=1, total_pages=0, start_page=1, end_page=0, total_count=0, error=f"加载失败：{str(e)}")
+
+    @require_password
+    def _update_data():
+        try:
+            new_results = crw.fetch_latest_data()
+            if not new_results:
+                return jsonify({'success': False, 'message': '抓取数据失败'})
+            inserted = 0
+            for item in new_results:
+                if crw.validate_result(item):
+                    db_mgr.insert_lottery_result(item)
+                    inserted += 1
+            return jsonify({'success': True, 'message': f'成功更新 {inserted} 条{info["title"]}数据', 'count': inserted})
+        except Exception as e:
+            return jsonify({'success': False, 'message': f'更新失败：{str(e)}'})
+
+    @require_password
+    def _update_all_history():
+        try:
+            all_results = crw.fetch_all_history(max_pages=80)
+            if not all_results:
+                return jsonify({'success': False, 'message': '抓取历史数据失败'})
+            return jsonify({'success': True, 'message': f'成功更新 {len(all_results)} 条{info["title"]}历史数据', 'count': len(all_results)})
+        except Exception as e:
+            return jsonify({'success': False, 'message': f'更新失败：{str(e)}'})
+
+    @require_password
+    def _calculate_missing_tables():
+        try:
+            import time
+            start_time = time.time()
+            all_results = db_mgr.get_all_results(order_by='draw_date')
+            if not all_results:
+                return jsonify({'success': False, 'error': f'没有{info["title"]}开奖数据'}), 400
+            db_mgr.delete_all_red_ball_missing()
+            for idx, r in enumerate(all_results):
+                red_missing, _ = calc.calculate_all_missing_for_issue(all_results, idx)
+                db_mgr.insert_red_ball_missing(r['issue'], red_missing)
+            elapsed = round(time.time() - start_time, 2)
+            return jsonify({'success': True, 'message': f'计算完成！共处理 {len(all_results)} 期数据（耗时 {elapsed} 秒）', 'processed': len(all_results), 'elapsed_seconds': elapsed})
+        except Exception as e:
+            return jsonify({'success': False, 'error': str(e)}), 500
+
+    app.add_url_rule(f'/{code}', endpoint=f'{code}_index', view_func=_index)
+    app.add_url_rule(f'/{code}/history', endpoint=f'{code}_history', view_func=_history)
+    app.add_url_rule(f'/{code}/analysis/<issue>', endpoint=f'{code}_analysis', view_func=_analysis)
+    app.add_url_rule(f'/{code}/missing_groups', endpoint=f'{code}_missing_groups', view_func=_missing_groups)
+    app.add_url_rule(f'/{code}/api/update_data', endpoint=f'{code}_update_data', view_func=_update_data, methods=['POST'])
+    app.add_url_rule(f'/{code}/api/update_all_history', endpoint=f'{code}_update_all_history', view_func=_update_all_history, methods=['POST'])
+    app.add_url_rule(f'/{code}/api/calculate_missing_tables', endpoint=f'{code}_calculate_missing_tables', view_func=_calculate_missing_tables, methods=['POST'])
+
+
+register_digit_lottery(
+    'fc3d',
+    {
+        'code': 'fc3d',
+        'title': '福彩3D',
+        'icon': '🎲',
+        'subtitle': '每日开奖：百位、十位、个位（0~9 三位数字，允许重复）',
+        'ball_count': 3,
+        'pos_labels': ['百位', '十位', '个位'],
+        'primary_color': '#2e7d32',
+        'bg_gradient': 'linear-gradient(135deg, #2e7d32 0%, #66bb6a 100%)',
+        'card_gradient': 'linear-gradient(135deg, #43a047 0%, #81c784 100%)',
+    },
+    fc3d_db_manager,
+    fc3d_calculator,
+    fc3d_crawler,
+)
+register_digit_lottery(
+    'pl3',
+    {
+        'code': 'pl3',
+        'title': '排列3',
+        'icon': '🎯',
+        'subtitle': '每日开奖：百位、十位、个位（0~9 三位数字，允许重复）',
+        'ball_count': 3,
+        'pos_labels': ['百位', '十位', '个位'],
+        'primary_color': '#00897b',
+        'bg_gradient': 'linear-gradient(135deg, #00695c 0%, #26a69a 100%)',
+        'card_gradient': 'linear-gradient(135deg, #00897b 0%, #4db6ac 100%)',
+    },
+    pl3_db_manager,
+    pl3_calculator,
+    pl3_crawler,
+)
+register_digit_lottery(
+    'pl5',
+    {
+        'code': 'pl5',
+        'title': '排列5',
+        'icon': '🏆',
+        'subtitle': '每日开奖：万位、千位、百位、十位、个位（0~9 五位数字，允许重复）',
+        'ball_count': 5,
+        'pos_labels': ['万位', '千位', '百位', '十位', '个位'],
+        'primary_color': '#8e24aa',
+        'bg_gradient': 'linear-gradient(135deg, #6a1b9a 0%, #ab47bc 100%)',
+        'card_gradient': 'linear-gradient(135deg, #8e24aa 0%, #ba68c8 100%)',
+    },
+    pl5_db_manager,
+    pl5_calculator,
+    pl5_crawler,
+)
+
+
 if __name__ == '__main__':
     # 初始化数据库
     db_manager.initialize()
     dlt_db_manager.initialize()
     kl8_db_manager.initialize()
+    fc3d_db_manager.initialize()
+    pl3_db_manager.initialize()
+    pl5_db_manager.initialize()
     
     # 启动 Flask 应用
     app.run(debug=True, host='0.0.0.0', port=80)

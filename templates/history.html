@@ -39,18 +39,18 @@
         
         .nav-buttons {
             display: flex;
-            gap: 15px;
+            gap: 10px;
             flex-wrap: wrap;
         }
         
         .btn {
-            padding: 12px 30px;
+            padding: 8px 18px;
             border: none;
-            border-radius: 25px;
-            font-size: 16px;
+            border-radius: 18px;
+            font-size: 13px;
             font-weight: bold;
             cursor: pointer;
-            transition: all 0.3s;
+            transition: all 0.25s;
             text-decoration: none;
             display: inline-block;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -413,10 +413,12 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>📜 历史开奖数据</h1>
+            <h1>📜 双色球历史开奖数据</h1>
+            {% set is_history_nav = true %}
+            {% include '_lottery_nav.html' %}
             <div class="nav-buttons">
-                <a href="{{ url_for('ssq_index') }}" class="btn">返回首页</a>
-                <a href="{{ url_for('dlt_index') }}" class="btn" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);">🎰 大乐透</a>
+                <a href="{{ url_for('ssq_index') }}" class="btn">返回看板</a>
+                <a href="{{ url_for('ssq_missing_groups') }}" class="btn btn-update-all">📊 遗漏分组</a>
                 <button onclick="updateLatestData()" class="btn">更新最新数据</button>
                 <button onclick="updateAllHistory()" class="btn btn-update-all">🔄 更新所有历史数据</button>
             </div>

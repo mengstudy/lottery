@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ info.title }} 遗漏层级分组</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: {{ info.bg_gradient }};
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header {
+            background: white;
+            padding: 25px 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 20px;
+        }
+        .data-card {
+            background: white;
+            padding: 25px 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .header h1 {
+            color: {{ info.primary_color }};
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+        @media (max-width: 768px) {
+            .header h1 { font-size: 22px; }
+        }
+        .btn {
+            padding: 8px 18px;
+            border-radius: 18px;
+            text-decoration: none;
+            color: white;
+            font-weight: bold;
+            font-size: 13px;
+            background: linear-gradient(135deg, #2f80ed, #56ccf2);
+            display: inline-block;
+        }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 10px 8px; text-align: center; border-bottom: 1px solid #eee; font-size: 13px; }
+        th { background: #f8f9fa; }
+        .num-chip {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 6px;
+            margin: 1px;
+            background: #f1f5f9;
+            color: #334155;
+        }
+        .num-chip.hit { background: #e53935; color: white; font-weight: bold; }
+        .pagination { display: flex; justify-content: center; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+        .page-link { padding: 6px 12px; border-radius: 6px; background: #f1f5f9; color: #333; text-decoration: none; }
+        .page-link.active { background: {{ info.primary_color }}; color: white; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 {{ info.title }} - 历史遗漏分组分析</h1>
+            {% set is_missing_nav = true %}
+            {% include '_lottery_nav.html' %}
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <a href="/{{ info.code }}" class="btn">返回看板</a>
+                <a href="/{{ info.code }}/history" class="btn">历史数据</a>
+            </div>
+        </div>
+
+        <div class="data-card">
+            {% if error %}
+            <p style="color:#c92a2a;margin-top:15px;">{{ error }}</p>
+            {% endif %}
+
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>期号</th>
+                            <th>开奖号码</th>
+                            {% for lvl in range(0, 10) %}
+                            <th>{{ lvl if lvl < 9 else '9+' }}层</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in issues %}
+                        <tr>
+                            <td><strong>{{ item.issue }}</strong><br><span style="color:#888;font-size:11px;">{{ item.draw_date }}</span></td>
+                            <td><strong>{{ item.drawn_balls | join(' ') }}</strong></td>
+                            {% for lvl in range(0, 10) %}
+                            {% set nums = item.groups.get(lvl, []) %}
+                            <td>
+                                {% for n in nums %}
+                                <span class="num-chip {% if n in item.drawn_set %}hit{% endif %}">{{ n }}</span>
+                                {% endfor %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if total_pages > 1 %}
+            <div class="pagination">
+                {% if current_page > 1 %}
+                <a href="/{{ info.code }}/missing_groups?page={{ current_page - 1 }}" class="page-link">上一页</a>
+                {% endif %}
+                {% for p in range(start_page, end_page + 1) %}
+                <a href="/{{ info.code }}/missing_groups?page={{ p }}" class="page-link {% if p == current_page %}active{% endif %}">{{ p }}</a>
+                {% endfor %}
+                {% if current_page < total_pages %}
+                <a href="/{{ info.code }}/missing_groups?page={{ current_page + 1 }}" class="page-link">下一页</a>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</body>
+</html>

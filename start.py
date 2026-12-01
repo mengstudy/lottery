@@ -15,7 +15,9 @@ import io
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 
 from database.db_manager import db_manager
+from database.dlt_db_manager import dlt_db_manager
 from database.kl8_db_manager import kl8_db_manager
+from database.digit_db_manager import fc3d_db_manager, pl3_db_manager, pl5_db_manager
 
 
 def main():
@@ -27,7 +29,11 @@ def main():
     # 初始化数据库
     print("\n正在初始化数据库...")
     db_manager.initialize()
+    dlt_db_manager.initialize()
     kl8_db_manager.initialize()
+    fc3d_db_manager.initialize()
+    pl3_db_manager.initialize()
+    pl5_db_manager.initialize()
     print("✓ 数据库初始化成功")
     
     # 启动 Flask 应用

@@ -1,6 +1,6 @@
 # 彩票大师 (Lottery Master) Android 应用
 
-专为手机端全新重新设计的双色球 (SSQ)、大乐透 (DLT)、快乐8 (KL8) 移动端深度分析、历史记录检索与预测比对系统。
+专为手机端全新重新设计的双色球 (SSQ)、大乐透 (DLT)、快乐8 (KL8)、福彩3D (FC3D)、排列3 (PL3)、排列5 (PL5) 移动端深度分析、历史记录检索与预测比对系统。
 
 ---
 
@@ -51,10 +51,13 @@
 │       └── main
 │           ├── AndroidManifest.xml # 应用清单与网络权限配置
 │           ├── assets
-│           │   └── databases      # 内置 SQLite 离线数据库
-│           │       ├── lottery.db       # 双色球历史数据 (2078期)
-│           │       ├── dlt_lottery.db   # 大乐透历史数据 (2938期)
-│           │       └── kl8_lottery.db   # 快乐8历史数据 (2101期)
+│           │   └── databases      # 内置及动态创建 SQLite 数据库
+│           │       ├── lottery.db       # 双色球历史数据
+│           │       ├── dlt_lottery.db   # 大乐透历史数据
+│           │       ├── kl8_lottery.db   # 快乐8历史数据
+│           │       ├── fc3d_lottery.db  # 福彩3D历史数据
+│           │       ├── pl3_lottery.db   # 排列3历史数据
+│           │       └── pl5_lottery.db   # 排列5历史数据
 │           ├── java/com/lottery/analyzer
 │           │   ├── LotteryApp.kt
 │           │   ├── MainActivity.kt

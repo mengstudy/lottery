@@ -1,0 +1,68 @@
+<style>
+    .unified-nav-wrap {
+        display: flex;
+        justify-content: center;
+        margin: 12px 0 14px 0;
+    }
+    .unified-lottery-nav {
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        gap: 4px;
+        flex-wrap: wrap;
+        background: #f1f5f9;
+        padding: 4px;
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+    }
+    .unified-nav-btn {
+        padding: 6px 13px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        color: #475569;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        transition: all 0.18s ease;
+        background: transparent;
+    }
+    .unified-nav-btn:hover {
+        background: rgba(255, 255, 255, 0.75);
+        color: #1e293b;
+    }
+    .unified-nav-btn.active {
+        background: #ffffff;
+        color: #0f172a;
+        font-weight: 700;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+    .unav-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        display: inline-block;
+    }
+    .dot-lobby { background: #3b82f6; }
+    .dot-ssq { background: #667eea; }
+    .dot-dlt { background: #10b981; }
+    .dot-kl8 { background: #f59e0b; }
+    .dot-fc3d { background: #43a047; }
+    .dot-pl3 { background: #00897b; }
+    .dot-pl5 { background: #8e24aa; }
+</style>
+{% set nav_suffix = '/history' if is_history_nav else '' %}
+{% set cur_path = request.path %}
+{% set left_align = is_history_nav or is_missing_nav %}
+<div class="unified-nav-wrap" style="{% if left_align %}justify-content: flex-start;{% endif %}">
+    <div class="unified-lottery-nav">
+        <a href="/" class="unified-nav-btn"><span class="unav-dot dot-lobby"></span>大厅</a>
+        <a href="{{ '/ssq/missing_groups' if is_missing_nav else '/ssq' ~ nav_suffix }}" class="unified-nav-btn {% if cur_path.startswith('/ssq') %}active{% endif %}"><span class="unav-dot dot-ssq"></span>双色球</a>
+        <a href="{{ '/dlt/missing-groups' if is_missing_nav else '/dlt' ~ nav_suffix }}" class="unified-nav-btn {% if cur_path.startswith('/dlt') %}active{% endif %}"><span class="unav-dot dot-dlt"></span>大乐透</a>
+        <a href="{{ '/kl8/missing_groups' if is_missing_nav else '/kl8' ~ nav_suffix }}" class="unified-nav-btn {% if cur_path.startswith('/kl8') %}active{% endif %}"><span class="unav-dot dot-kl8"></span>快乐8</a>
+        <a href="{{ '/fc3d/missing_groups' if is_missing_nav else '/fc3d' ~ nav_suffix }}" class="unified-nav-btn {% if cur_path.startswith('/fc3d') %}active{% endif %}"><span class="unav-dot dot-fc3d"></span>福彩3D</a>
+        <a href="{{ '/pl3/missing_groups' if is_missing_nav else '/pl3' ~ nav_suffix }}" class="unified-nav-btn {% if cur_path.startswith('/pl3') %}active{% endif %}"><span class="unav-dot dot-pl3"></span>排列3</a>
+        <a href="{{ '/pl5/missing_groups' if is_missing_nav else '/pl5' ~ nav_suffix }}" class="unified-nav-btn {% if cur_path.startswith('/pl5') %}active{% endif %}"><span class="unav-dot dot-pl5"></span>排列5</a>
+    </div>
+</div>
