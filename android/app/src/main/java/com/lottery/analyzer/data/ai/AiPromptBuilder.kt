@@ -18,7 +18,11 @@ object AiPromptBuilder {
             system() + "\n8. 请勿进行冗长的逐一验算思考，直接给出简明分析并务必完整输出【推荐第N注】与【策略总结】。",
             prompt
         )
-        val maxOverlap = if (r.lotteryType == LotteryType.KL8) minOf(4, maxOf(1, r.kl8PlayType.pickCount - 1)) else 4
+        val maxOverlap = when (r.lotteryType) {
+            LotteryType.KL8 -> minOf(4, maxOf(1, r.kl8PlayType.pickCount - 1))
+            LotteryType.FC3D -> 2
+            else -> 4
+        }
         val fusionLadderHint = if (r.mode == AiAnalysisMode.HEART_FUSION) {
             when (r.betCount) {
                 5 -> "\n【融合模式选号阶梯要求】：挑选的5个候选在【他人重】指标上必须呈现明显的阶梯差异（例如分别挑选他人重 $maxOverlap 码、${maxOf(1, maxOverlap - 1)} 码、${maxOf(1, maxOverlap - 2)} 码、1 码及 1~${maxOf(1, maxOverlap - 1)} 码的候选编号），严禁挑选他人重叠数完全相同的候选。"
@@ -86,7 +90,11 @@ object AiPromptBuilder {
         isSelectionMode: Boolean = false
     ): String {
         val sb = StringBuilder()
-        val maxOverlap = if (lotteryType == LotteryType.KL8) minOf(4, maxOf(1, kl8PlayType.pickCount - 1)) else 4
+        val maxOverlap = when (lotteryType) {
+            LotteryType.KL8 -> minOf(4, maxOf(1, kl8PlayType.pickCount - 1))
+            LotteryType.FC3D -> 2
+            else -> 4
+        }
         if (lotteryType == LotteryType.KL8) {
             sb.appendLine("【彩种与玩法】: 快乐8 - ${kl8PlayType.title} (单注选 ${kl8PlayType.pickCount} 码，${kl8PlayType.desc})")
         } else {

@@ -63,8 +63,8 @@ object LotteryPageParser {
             reds = item.get("red").asString.split(',').map { it.trim().toInt() }
             blues = if (type.blueCount > 0) item.get("blue").asString.split(',').map { it.trim().toInt() } else emptyList()
         }
-        require(reds.size == type.redCount && reds.distinct().size == reds.size && reds.all { it in 1..type.maxRedNumber })
+        require(reds.size == type.redCount && (type.allowDuplicateRed || reds.distinct().size == reds.size) && reds.all { it in type.redRange })
         require(blues.size == type.blueCount && blues.distinct().size == blues.size && blues.all { it in 1..type.maxBlueNumber })
-        return LotteryRecord(issue, date, reds.sorted(), blues.sorted())
+        return LotteryRecord(issue, date, if (type.keepRedOrder) reds else reds.sorted(), blues.sorted())
     }
 }

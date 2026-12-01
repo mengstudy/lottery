@@ -120,6 +120,24 @@ object DatabaseHelper {
                     db.execSQL("CREATE INDEX IF NOT EXISTS idx_kl8_issue ON lottery_results(issue);")
                     db.execSQL("CREATE INDEX IF NOT EXISTS idx_kl8_draw_date ON lottery_results(draw_date);")
                 }
+                "fc3d_lottery.db" -> {
+                    // 福彩3D FC3D
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS lottery_results (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            issue TEXT UNIQUE NOT NULL,
+                            red_1 INTEGER NOT NULL,
+                            red_2 INTEGER NOT NULL,
+                            red_3 INTEGER NOT NULL,
+                            draw_date DATE NOT NULL,
+                            region TEXT
+                        );
+                        """.trimIndent()
+                    )
+                    db.execSQL("CREATE INDEX IF NOT EXISTS idx_fc3d_issue ON lottery_results(issue);")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS idx_fc3d_draw_date ON lottery_results(draw_date);")
+                }
                 "user_predictions.db" -> {
                     // 用户预测与选号策略记录库
                     db.execSQL(

@@ -18,7 +18,7 @@ object AiBetGuardrails {
     fun parse(text: String, request: AiRecommendationRequest, checkCancelled: () -> Unit = {}): AiBetValidation {
         if (request.selectionContext != null) return AiCandidateSelectionParser.parse(text, request, checkCancelled).validation
         require(request.betCount in 1..20) { "推荐注数须为1~20" }
-        require(request.windowContext == null || (request.lotteryType != LotteryType.KL8 && request.windowContext.stats.type == request.lotteryType)) { "频次策略与彩种不匹配" }
+        require(request.windowContext == null || (request.lotteryType != LotteryType.KL8 && request.lotteryType != LotteryType.FC3D && request.windowContext.stats.type == request.lotteryType)) { "频次策略与彩种不匹配" }
         val type = request.lotteryType
         val rules = CandidateRules.from(request)
         val accepted = linkedSetOf<Pair<List<Int>, List<Int>>>()
@@ -59,11 +59,11 @@ object AiBetGuardrails {
             if (reds == null || blues == null) { reject("包含非整数或多余文本"); continue }
             val problem = rules.rejection(reds, blues)
             if (problem != null) { reject(problem); continue }
-            val sorted = reds.sorted() to blues.sorted()
-            if (sorted in accepted) { reject("推荐组重复"); continue }
+            val normalized = (if (type.keepRedOrder) reds else reds.sorted()) to blues.sorted()
+            if (normalized in accepted) { reject("推荐组重复"); continue }
             if (accepted.size >= request.betCount) { reject("超过请求注数"); continue }
-            entries += ArchivedCandidate(parsed, auditLine, sorted.first, sorted.second, acceptedIndex = accepted.size)
-            accepted += sorted
+            entries += ArchivedCandidate(parsed, auditLine, normalized.first, normalized.second, acceptedIndex = accepted.size)
+            accepted += normalized
         }
         return AiBetValidation(accepted.toList(), parsed, rejected.toMap(), entries.toList())
     }

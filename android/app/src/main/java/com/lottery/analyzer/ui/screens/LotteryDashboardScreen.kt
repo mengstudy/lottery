@@ -323,6 +323,33 @@ private fun LotteryBallsCard(analysis: IssueAnalysis) {
                         }
                     }
                 }
+                LotteryType.FC3D -> {
+                    val posLabels = listOf("百位", "十位", "个位")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        analysis.redBalls.forEachIndexed { idx, ball ->
+                            val missing = analysis.redMissingValues.getOrElse(idx) { 0 }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                LotteryBall(
+                                    number = ball,
+                                    style = BallStyle.RED,
+                                    size = 44.dp,
+                                    fontSize = 18,
+                                    badgeText = "$missing"
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = posLabels.getOrElse(idx) { "" },
+                                    fontSize = 11.sp,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             Text(

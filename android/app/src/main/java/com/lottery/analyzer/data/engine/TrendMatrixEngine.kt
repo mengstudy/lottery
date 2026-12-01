@@ -32,7 +32,6 @@ object TrendMatrixEngine {
         }
 
         val targetAsc = ascRecords.takeLast(limit)
-        val maxRed = type.maxRedNumber
         val maxBlue = type.maxBlueNumber
 
         // 1. 生成单期行数据
@@ -41,7 +40,7 @@ object TrendMatrixEngine {
             val blueSet = record.blueBalls.toSet()
             val stat = missingMap[record.issue]
 
-            val redCells = (1..maxRed).map { num ->
+            val redCells = type.redRange.map { num ->
                 val isHit = num in redSet
                 val miss = if (isHit) 0 else (stat?.redMissing?.get(num) ?: 0)
                 TrendCell(number = num, isHit = isHit, missing = miss)
@@ -69,7 +68,7 @@ object TrendMatrixEngine {
         }
 
         // 2. 统计指标计算 (出现次数、平均遗漏、最大遗漏、最大连出、当前遗漏)
-        val redSummaries = (1..maxRed).map { num ->
+        val redSummaries = type.redRange.map { num ->
             calculateSummary(
                 number = num,
                 isBlue = false,

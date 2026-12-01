@@ -27,7 +27,7 @@ fun FrequencyStrategyCard(
     dataLoading: Boolean,
     onSave: (WindowGeneration, Int) -> Unit
 ) {
-    if (type == LotteryType.KL8) return
+    if (type == LotteryType.KL8 || type == LotteryType.FC3D) return
     var windowText by rememberSaveable(type.name) { mutableStateOf("50") }
     var strategyName by rememberSaveable(type.name) { mutableStateOf(WindowStrategy.BALANCED.name) }
     var redCount by rememberSaveable(type.name) { mutableIntStateOf(type.redCount) }

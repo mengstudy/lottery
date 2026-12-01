@@ -311,6 +311,22 @@ private fun HistoryItemCard(
                         }
                     }
                 }
+                LotteryType.FC3D -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        record.redBalls.forEach { ball ->
+                            LotteryBall(
+                                number = ball,
+                                style = BallStyle.RED,
+                                size = 34.dp,
+                                fontSize = 14
+                            )
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))

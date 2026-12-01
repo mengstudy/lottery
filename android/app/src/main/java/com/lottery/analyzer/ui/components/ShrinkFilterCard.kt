@@ -107,7 +107,11 @@ fun ShrinkFilterCard(
     val context = LocalContext.current
     var isFilterExpanded by remember { mutableStateOf(false) }
     val targetMinBalls = if (lotteryType == LotteryType.KL8) config.kl8PlayType.pickCount else lotteryType.redCount
-    val maxAllowedBalls = if (lotteryType == LotteryType.KL8) 14 else 16
+    val maxAllowedBalls = when (lotteryType) {
+        LotteryType.KL8 -> 14
+        LotteryType.FC3D -> 10
+        else -> 16
+    }
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -175,7 +179,7 @@ fun ShrinkFilterCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                (1..maxNumber).forEach { num ->
+                (lotteryType.minRedNumber..maxNumber).forEach { num ->
                     val isSelected = num in selectedBalls
                     val isHeart = num in heartBalls
                     Box(
@@ -238,8 +242,9 @@ fun ShrinkFilterCard(
                             LotteryType.SSQ -> 10
                             LotteryType.DLT -> 9
                             LotteryType.KL8 -> 14
+                            LotteryType.FC3D -> 6
                         }
-                        val pool = (1..maxNumber).shuffled().take(pickCount).toSet()
+                        val pool = lotteryType.redRange.shuffled().take(pickCount).toSet()
                         onSetBalls(pool)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),

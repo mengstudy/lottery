@@ -18,7 +18,7 @@ object LotteryAnalysisEngine {
     ): Map<String, MissingStat> {
         if (ascRecords.isEmpty()) return emptyMap()
 
-        val redMissingCounter = (1..type.maxRedNumber).associateWith { 0 }.toMutableMap()
+        val redMissingCounter = type.redRange.associateWith { 0 }.toMutableMap()
         val blueMissingCounter = if (type.maxBlueNumber > 0) {
             (1..type.maxBlueNumber).associateWith { 0 }.toMutableMap()
         } else {
@@ -38,7 +38,7 @@ object LotteryAnalysisEngine {
 
             // 更新红球遗漏：开出的号码重置为0，未开出的号码 +1
             val drawnRedSet = record.redBalls.toSet()
-            for (num in 1..type.maxRedNumber) {
+            for (num in type.redRange) {
                 if (num in drawnRedSet) {
                     redMissingCounter[num] = 0
                 } else {
@@ -70,7 +70,8 @@ object LotteryAnalysisEngine {
         missingStat: MissingStat?,
         type: LotteryType
     ): IssueAnalysis {
-        val redBalls = record.redBalls.sorted()
+        val redBalls = if (type.keepRedOrder) record.redBalls else record.redBalls.sorted()
+        val sortedReds = record.redBalls.sorted()
         val blueBalls = record.blueBalls.sorted()
 
         // 1. 奇偶比
@@ -99,17 +100,23 @@ object LotteryAnalysisEngine {
                 val z4 = redBalls.count { it in 61..80 }
                 "$z1:$z2:$z3:$z4"
             }
+            LotteryType.FC3D -> {
+                val z1 = redBalls.count { it in 0..2 }
+                val z2 = redBalls.count { it in 3..6 }
+                val z3 = redBalls.count { it in 7..9 }
+                "$z1:$z2:$z3"
+            }
         }
 
         // 3. 和值与跨度
         val sumValue = redBalls.sum()
-        val spanValue = if (redBalls.isNotEmpty()) redBalls.last() - redBalls.first() else 0
+        val spanValue = if (sortedReds.isNotEmpty()) sortedReds.last() - sortedReds.first() else 0
 
         // 4. 连号与同尾号
         val consecutivePairs = mutableListOf<String>()
-        for (i in 0 until redBalls.size - 1) {
-            if (redBalls[i + 1] - redBalls[i] == 1) {
-                consecutivePairs.add(String.format("%02d-%02d", redBalls[i], redBalls[i + 1]))
+        for (i in 0 until sortedReds.size - 1) {
+            if (sortedReds[i + 1] - sortedReds[i] == 1) {
+                consecutivePairs.add(String.format("%02d-%02d", sortedReds[i], sortedReds[i + 1]))
             }
         }
 
@@ -134,14 +141,14 @@ object LotteryAnalysisEngine {
         // 7. 本期全盘 0~9+ 遗漏层级分布
         val allMissingGroups = calculateGroupLevels(
             missingMap = missingStat?.redMissing ?: emptyMap(),
-            maxNumber = type.maxRedNumber,
+            numberRange = type.redRange,
             hitNumbers = redBalls
         )
 
         // 8. 下一期遗漏层级模拟预测 (本期开出置0，未开出+1)
         val simulatedNextMissing = HashMap<Int, Int>()
         val drawnRedSet = redBalls.toSet()
-        for (num in 1..type.maxRedNumber) {
+        for (num in type.redRange) {
             if (num in drawnRedSet) {
                 simulatedNextMissing[num] = 0
             } else {
@@ -151,7 +158,7 @@ object LotteryAnalysisEngine {
         }
         val nextSimulatedGroups = calculateGroupLevels(
             missingMap = simulatedNextMissing,
-            maxNumber = type.maxRedNumber,
+            numberRange = type.redRange,
             hitNumbers = emptyList() // 下期预测无命中球
         )
 
@@ -160,7 +167,7 @@ object LotteryAnalysisEngine {
         val warmList = mutableListOf<Int>()
         val coldList = mutableListOf<Int>()
 
-        for (num in 1..type.maxRedNumber) {
+        for (num in type.redRange) {
             val miss = missingStat?.redMissing?.get(num) ?: 0
             when {
                 miss <= 4 -> hotList.add(num)
@@ -196,14 +203,14 @@ object LotteryAnalysisEngine {
 
     private fun calculateGroupLevels(
         missingMap: Map<Int, Int>,
-        maxNumber: Int,
+        numberRange: IntRange,
         hitNumbers: List<Int>
     ): List<MissingGroupLevel> {
         val hitSet = hitNumbers.toSet()
         val levelKeys = (0..8).map { it.toString() } + listOf("9+")
         val bucketMap = levelKeys.associateWith { mutableListOf<Int>() }
 
-        for (num in 1..maxNumber) {
+        for (num in numberRange) {
             val miss = missingMap[num] ?: 0
             val key = if (miss >= 9) "9+" else miss.toString()
             bucketMap[key]?.add(num)
@@ -369,6 +376,19 @@ object LotteryAnalysisEngine {
                     else -> {
                         summary = "命中 $rCount 码"
                     }
+                }
+            }
+            LotteryType.FC3D -> {
+                val predReds = prediction.redBalls
+                val actualReds = actualDraw.redBalls
+                val positionalHits = predReds.zip(actualReds).count { (a, b) -> a == b }
+                val isGroupMatch = predReds.sorted() == actualReds.sorted()
+                val distinctActual = actualReds.distinct().size
+                when {
+                    positionalHits == 3 -> { summary = "🎉 直选全中！(单注1040元)"; isWon = true }
+                    isGroupMatch && distinctActual == 2 -> { summary = "🎉 组选3中奖！(单注346元)"; isWon = true }
+                    isGroupMatch && distinctActual == 3 -> { summary = "🎉 组选6中奖！(单注173元)"; isWon = true }
+                    else -> summary = "未中奖 (按位命中 $positionalHits 个，包含 ${predReds.count { it in actualRedSet }} 个数字)"
                 }
             }
         }

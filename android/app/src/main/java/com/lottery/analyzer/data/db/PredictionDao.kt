@@ -168,7 +168,7 @@ class PredictionDao(private val context: Context) {
         val note = cursor.getString(cursor.getColumnIndexOrThrow("note")) ?: ""
         val redBalls = redStr.split(",").map { it.trim().toInt() }
         val blueBalls = if (blueStr.isBlank()) emptyList() else blueStr.split(",").map { it.trim().toInt() }
-        require(redBalls.isNotEmpty() && redBalls.distinct().size == redBalls.size && redBalls.all { it in 1..lotteryType.maxRedNumber }) { "损坏红球数据" }
+        require(redBalls.isNotEmpty() && (lotteryType.allowDuplicateRed || redBalls.distinct().size == redBalls.size) && redBalls.all { it in lotteryType.redRange }) { "损坏红球数据" }
         require(blueBalls.distinct().size == blueBalls.size && blueBalls.all { it in 1..lotteryType.maxBlueNumber }) { "损坏蓝球数据" }
         return PredictionRecord(
             id = id,

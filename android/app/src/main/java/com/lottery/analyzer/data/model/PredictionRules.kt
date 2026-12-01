@@ -16,7 +16,10 @@ object PredictionRules {
     fun validate(draft: PredictionDraft) {
         val type = draft.lotteryType
         require(draft.redBalls.isNotEmpty()) { "请先选择红球" }
-        require(draft.redBalls.distinct().size == draft.redBalls.size && draft.redBalls.all { it in 1..type.maxRedNumber }) { "红球重复或超出范围" }
+        require(draft.redBalls.all { it in type.redRange }) { "红球超出范围" }
+        if (!type.allowDuplicateRed || draft.kind == PredictionKind.COMPOUND) {
+            require(draft.redBalls.distinct().size == draft.redBalls.size) { "红球重复或超出范围" }
+        }
         require(draft.blueBalls.distinct().size == draft.blueBalls.size && draft.blueBalls.all { it in 1..type.maxBlueNumber }) { "蓝球重复或超出范围" }
         require(type == LotteryType.KL8 || draft.kl8PlayType == null) { "当前彩种不支持快乐8玩法" }
         when (draft.kind) {

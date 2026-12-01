@@ -185,6 +185,7 @@ fun ToolsScreen(
                                 LotteryType.SSQ -> "含 1 码蓝球"
                                 LotteryType.DLT -> "含 2 码后区蓝球"
                                 LotteryType.KL8 -> "选十玩法推荐"
+                                LotteryType.FC3D -> "百十个三位(0~9)"
                             },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -394,7 +395,7 @@ fun ToolsScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        (1..minOf(maxNumber, 35)).forEach { num ->
+                        (uiState.currentType.minRedNumber..minOf(maxNumber, 35)).forEach { num ->
                             val isSelected = num == selectedNumber
                             Box(
                                 modifier = Modifier
@@ -628,6 +629,22 @@ private fun SingleBetResultCard(
                             style = BallStyle.ORANGE,
                             size = 28.dp,
                             fontSize = 11
+                        )
+                    }
+                }
+            }
+            LotteryType.FC3D -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    bet.redBalls.forEach { ball ->
+                        LotteryBall(
+                            number = ball,
+                            style = BallStyle.RED,
+                            size = 34.dp,
+                            fontSize = 13
                         )
                     }
                 }

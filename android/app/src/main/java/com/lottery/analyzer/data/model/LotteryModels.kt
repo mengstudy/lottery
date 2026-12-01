@@ -8,7 +8,8 @@ enum class LotteryType(
     val redCount: Int,
     val maxBlueNumber: Int,
     val blueCount: Int,
-    val dbName: String
+    val dbName: String,
+    val minRedNumber: Int = 1
 ) {
     SSQ(
         code = "ssq",
@@ -39,7 +40,27 @@ enum class LotteryType(
         maxBlueNumber = 0,
         blueCount = 0,
         dbName = "kl8_lottery.db"
-    )
+    ),
+    FC3D(
+        code = "3d",
+        title = "福彩3D",
+        subtitle = "3位数字(0~9)",
+        maxRedNumber = 9,
+        redCount = 3,
+        maxBlueNumber = 0,
+        blueCount = 0,
+        dbName = "fc3d_lottery.db",
+        minRedNumber = 0
+    );
+
+    /** 红球/主号码合法范围 */
+    val redRange: IntRange get() = minRedNumber..maxRedNumber
+
+    /** 单注内是否允许重复号码（如福彩3D组三、豹子） */
+    val allowDuplicateRed: Boolean get() = this == FC3D
+
+    /** 是否保留开奖与投注的原始位序（百位、十位、个位） */
+    val keepRedOrder: Boolean get() = this == FC3D
 }
 
 /**

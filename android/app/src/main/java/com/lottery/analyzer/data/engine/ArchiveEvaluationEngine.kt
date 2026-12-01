@@ -20,7 +20,12 @@ object ArchiveEvaluationEngine {
         for(attempt in 0 until limit) {
             check()
             if(samples==64)break
-            val reds=(1..rules.type.maxRedNumber).shuffled(random).take(rules.redCount)
+            val reds = if (rules.type.allowDuplicateRed) {
+                val range = rules.type.redRange.toList()
+                List(rules.redCount) { range.random(random) }
+            } else {
+                rules.type.redRange.toList().shuffled(random).take(rules.redCount)
+            }
             val blues=(1..rules.type.maxBlueNumber).shuffled(random).take(rules.blueCount)
             if(constrained && rules.rejection(reds,blues)!=null)continue
             red+=hits(reds,draw.redBalls);blue+=hits(blues,draw.blueBalls);samples++

@@ -107,7 +107,9 @@ fun TrendChartScreen(
     }
 
     val trendData = uiState.trendMatrixData
+    val minRed = uiState.currentType.minRedNumber
     val maxRed = uiState.currentType.maxRedNumber
+    val redColCount = maxRed - minRed + 1
     val maxBlue = uiState.currentType.maxBlueNumber
 
     Column(
@@ -224,6 +226,7 @@ fun TrendChartScreen(
                     LotteryType.SSQ -> 6
                     LotteryType.DLT -> 5
                     LotteryType.KL8 -> 10
+                    LotteryType.FC3D -> 3
                 }
                 for (k in 0 until minOf(redCount, RED_LINE_PALETTE.size)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -294,7 +297,7 @@ fun TrendChartScreen(
                             .fillMaxHeight()
                             .horizontalScroll(hScrollState)
                     ) {
-                        (1..maxRed).forEach { num ->
+                        (minRed..maxRed).forEach { num ->
                             Box(
                                 modifier = Modifier
                                     .width(CELL_SIZE)
@@ -372,7 +375,7 @@ fun TrendChartScreen(
 
                             // 滚动列：单元格集合与分位折线层
                             val prevRow = if (index > 0) trendData.rows[index - 1] else null
-                            val totalGridWidth = CELL_SIZE * (maxRed + maxBlue)
+                            val totalGridWidth = CELL_SIZE * (redColCount + maxBlue)
 
                             Box(
                                 modifier = Modifier
@@ -397,8 +400,8 @@ fun TrendChartScreen(
                                         for (k in 0 until minRedCount) {
                                             val currBall = row.hitRedNumbers[k]
                                             val prevBall = prevRow.hitRedNumbers[k]
-                                            val startX = (currBall - 1) * cellWidthPx + cellWidthPx / 2f
-                                            val endX = (prevBall - 1) * cellWidthPx + cellWidthPx / 2f
+                                            val startX = (currBall - minRed) * cellWidthPx + cellWidthPx / 2f
+                                            val endX = (prevBall - minRed) * cellWidthPx + cellWidthPx / 2f
                                             val lineColor = RED_LINE_PALETTE[k % RED_LINE_PALETTE.size]
 
                                             drawLine(
@@ -412,7 +415,7 @@ fun TrendChartScreen(
 
                                         // 绘制蓝球分位折线 (第 1 位..第 B 位)
                                         val minBlueCount = minOf(row.hitBlueNumbers.size, prevRow.hitBlueNumbers.size)
-                                        val redOffsetPx = maxRed * cellWidthPx
+                                        val redOffsetPx = redColCount * cellWidthPx
                                         for (b in 0 until minBlueCount) {
                                             val currBall = row.hitBlueNumbers[b]
                                             val prevBall = prevRow.hitBlueNumbers[b]

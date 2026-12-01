@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lottery.analyzer.data.model.LotteryType
 import com.lottery.analyzer.ui.theme.BluePrimary
+import com.lottery.analyzer.ui.theme.GreenPrimary
 import com.lottery.analyzer.ui.theme.OrangePrimary
 import com.lottery.analyzer.ui.theme.RedPrimary
 import com.lottery.analyzer.ui.theme.TextPrimary
@@ -54,6 +55,7 @@ fun LotteryTypeSelectorBar(
                 LotteryType.SSQ -> RedPrimary
                 LotteryType.DLT -> BluePrimary
                 LotteryType.KL8 -> OrangePrimary
+                LotteryType.FC3D -> GreenPrimary
             }
 
             val bgColor by animateColorAsState(
@@ -100,7 +102,7 @@ fun LotteryTypeSelectorBar(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = type.title,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             color = textColor
                         )
@@ -113,6 +115,7 @@ fun LotteryTypeSelectorBar(
                             LotteryType.SSQ -> "6+1红蓝"
                             LotteryType.DLT -> "5+2前后区"
                             LotteryType.KL8 -> "80选20"
+                            LotteryType.FC3D -> "0~9三位"
                         },
                         fontSize = 10.sp,
                         color = subTextColor

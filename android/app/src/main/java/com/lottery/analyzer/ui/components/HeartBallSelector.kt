@@ -115,7 +115,7 @@ fun HeartBallSelectorCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                (1..maxNumber).forEach { num ->
+                (lotteryType.minRedNumber..maxNumber).forEach { num ->
                     val isSelected = num in selectedBalls
                     Box(
                         modifier = Modifier
@@ -150,7 +150,7 @@ fun HeartBallSelectorCard(
                     // 解析数字
                     val numbers = Regex("\\d+").findAll(it).mapNotNull { m ->
                         val n = m.value.toIntOrNull()
-                        if (n != null && n in 1..maxNumber) n else null
+                        if (n != null && n in lotteryType.redRange) n else null
                     }.toSet()
                     if (numbers.isNotEmpty() || it.isBlank()) {
                         onSetBalls(numbers)
@@ -182,7 +182,7 @@ fun HeartBallSelectorCard(
                 Button(
                     onClick = {
                         // 随机机选注数
-                        val pool = (1..maxNumber).shuffled()
+                        val pool = lotteryType.redRange.shuffled()
                         val randomPick = pool.take(lotteryType.redCount).toSet()
                         onSetBalls(randomPick)
                         manualInput = randomPick.sorted().joinToString(" ") { String.format("%02d", it) }

@@ -9,8 +9,10 @@ class LotteryBetGeneratorTest {
         for(type in LotteryType.values())repeat(100){
             val bet=LotteryBetGenerator.generate(type,null)
             assertEquals(if(type==LotteryType.KL8)10 else type.redCount,bet.redBalls.size)
-            assertEquals(bet.redBalls.size,bet.redBalls.distinct().size)
-            assertTrue(bet.redBalls.all{it in 1..type.maxRedNumber})
+            if (!type.allowDuplicateRed) {
+                assertEquals(bet.redBalls.size, bet.redBalls.distinct().size)
+            }
+            assertTrue(bet.redBalls.all { it in type.redRange })
             assertEquals(type.blueCount,bet.blueBalls.size);assertEquals(bet.blueBalls.size,bet.blueBalls.distinct().size)
         }
     }

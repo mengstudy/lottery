@@ -50,7 +50,7 @@ data class WindowGeneration(
 
 /** Local descriptive statistics and reproducible heuristics; no network or prediction model. */
 object WindowStrategyEngine {
-    private fun supported(type: LotteryType) = require(type != LotteryType.KL8) { "频次策略暂支持双色球和大乐透" }
+    private fun supported(type: LotteryType) = require(type != LotteryType.KL8 && type != LotteryType.FC3D) { "频次策略暂支持双色球和大乐透" }
 
     fun analyze(
         type: LotteryType, records: List<LotteryRecord>, periods: Int,

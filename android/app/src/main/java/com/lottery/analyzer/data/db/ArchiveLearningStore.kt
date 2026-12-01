@@ -57,7 +57,7 @@ class ArchiveLearningStore(private val sql: ArchiveSql) {
         val versions=sql.query("SELECT issue,version FROM archive_source_versions WHERE lottery_type=?",listOf(type.name)).associate{it["issue"]!! to it["version"]!!}
         for((issue,draw)in draws) {
             check()
-            if(draw.redBalls.size!=type.redCount||draw.redBalls.distinct().size!=type.redCount||draw.redBalls.any{it !in 1..type.maxRedNumber}||draw.blueBalls.size!=type.blueCount||draw.blueBalls.distinct().size!=type.blueCount||draw.blueBalls.any{it !in 1..type.maxBlueNumber}){skipped++;continue}
+            if(draw.redBalls.size!=type.redCount||(!type.allowDuplicateRed&&draw.redBalls.distinct().size!=type.redCount)||draw.redBalls.any{it !in type.redRange}||draw.blueBalls.size!=type.blueCount||draw.blueBalls.distinct().size!=type.blueCount||draw.blueBalls.any{it !in 1..type.maxBlueNumber}){skipped++;continue}
             val fingerprint=versions[issue]?:"0";val revision=ArchiveEvaluationEngine.revision(type,draw)
             val head=heads[issue]
             if(head?.get("draw_revision")==revision&&head["rule_version"]==ArchiveEvaluationEngine.VERSION&&head["source_digest"]==fingerprint)continue

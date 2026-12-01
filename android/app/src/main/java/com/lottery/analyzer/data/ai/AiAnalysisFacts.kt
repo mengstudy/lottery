@@ -20,14 +20,20 @@ object AiAnalysisFactsBuilder {
             issue == null || cutoff == null || issue <= cutoff
         }
         val valid = filtered.filter { record ->
-            issueValue(record.issue) != null && record.redBalls.size == type.redCount && record.redBalls.distinct().size == type.redCount &&
-                record.redBalls.all { it in 1..type.maxRedNumber } && record.blueBalls.size == type.blueCount &&
+            issueValue(record.issue) != null && record.redBalls.size == type.redCount &&
+                (type.allowDuplicateRed || record.redBalls.distinct().size == type.redCount) &&
+                record.redBalls.all { it in type.redRange } && record.blueBalls.size == type.blueCount &&
                 record.blueBalls.distinct().size == type.blueCount && record.blueBalls.all { it in 1..type.maxBlueNumber }
         }
         val byIssue = valid.groupBy { it.issue.toBigInteger() }
         byIssue.values.forEach { group ->
             checkCancelled()
-            require(group.all { it.redBalls.toSet() == group.first().redBalls.toSet() && it.blueBalls.toSet() == group.first().blueBalls.toSet() }) { "同一期号存在不同开奖号码" }
+            val sameReds = if (type.keepRedOrder) {
+                group.all { it.redBalls == group.first().redBalls }
+            } else {
+                group.all { it.redBalls.toSet() == group.first().redBalls.toSet() }
+            }
+            require(sameReds && group.all { it.blueBalls.toSet() == group.first().blueBalls.toSet() }) { "同一期号存在不同开奖号码" }
         }
         val asc = byIssue.entries.sortedBy { it.key }.map { (_, group) ->
             group.first().let { it.copy(redBalls = it.redBalls.toList(), blueBalls = it.blueBalls.toList()) }
@@ -46,15 +52,15 @@ object AiAnalysisFactsBuilder {
             checkCancelled()
             val redSet = asc[index].redBalls.toSet()
             val blueSet = asc[index].blueBalls.toSet()
-            for (number in 1..type.maxRedNumber) redMissing[number] = if (number in redSet) 0 else redMissing[number] + 1
+            for (number in type.redRange) redMissing[number] = if (number in redSet) 0 else redMissing[number] + 1
             for (number in 1..type.maxBlueNumber) blueMissing[number] = if (number in blueSet) 0 else blueMissing[number] + 1
         }
         val missing = MissingStat(latest.issue,
-            (1..type.maxRedNumber).associateWith { redMissing[it] },
+            type.redRange.associateWith { redMissing[it] },
             (1..type.maxBlueNumber).associateWith { blueMissing[it] })
         checkCancelled()
         val analysis = LotteryAnalysisEngine.analyze(latest, missing, type)
-        val window = if (options.enabled && type != LotteryType.KL8) {
+        val window = if (options.enabled && type != LotteryType.KL8 && type != LotteryType.FC3D) {
             AiWindowContext(WindowStrategyEngine.analyze(type, filtered, options.periods, checkCancelled), options.strategy)
         } else null
         checkCancelled()

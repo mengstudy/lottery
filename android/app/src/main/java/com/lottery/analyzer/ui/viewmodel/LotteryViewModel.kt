@@ -119,7 +119,7 @@ data class LotteryUiState(
     val isShrinking: Boolean = false,
     // 全景网格走势图状态
     val trendMatrixLimit: Int = 30,
-    val trendDescOrder: Boolean = true,
+    val trendDescOrder: Boolean = false,
     val trendMatrixData: TrendMatrixData? = null,
     val isTrendLoading: Boolean = false,
     // 逐期开奖复盘状态 (v1.0.8)
@@ -318,8 +318,8 @@ class LotteryViewModel @JvmOverloads constructor(
                 isTrendLoading = false
             )
             if (restored != null) {
-                setHeartBalls(restored.hearts.filter { it in 1..type.maxRedNumber }.toSet())
-                setShrinkBalls(restored.shrink.filter { it in 1..type.maxRedNumber }.toSet())
+                setHeartBalls(restored.hearts.filter { it in type.redRange }.toSet())
+                setShrinkBalls(restored.shrink.filter { it in type.redRange }.toSet())
                 setKl8PlayType(restored.play)
                 updateCollectedBallsText(restored.text)
             }
@@ -1254,12 +1254,12 @@ class LotteryViewModel @JvmOverloads constructor(
             val blueList = when (type) {
                 LotteryType.SSQ -> listOf((1..16).random())
                 LotteryType.DLT -> (1..12).shuffled().take(2).sorted()
-                LotteryType.KL8 -> emptyList()
+                LotteryType.KL8, LotteryType.FC3D -> emptyList()
             }
             val strategy = "$strategyPrefix#${index + 1}"
             val draft = PredictionDraft(
                 lotteryType = type,
-                redBalls = reds.sorted(),
+                redBalls = if (type.keepRedOrder) reds else reds.sorted(),
                 blueBalls = blueList,
                 strategy = strategy,
                 kind = PredictionKind.SINGLE,
@@ -1556,7 +1556,11 @@ class LotteryViewModel @JvmOverloads constructor(
         val config = _uiState.value.shrinkConfig
         val minCount = if (type == LotteryType.KL8) config.kl8PlayType.pickCount else type.redCount
         val titleText = if (type == LotteryType.KL8) "快乐8[${config.kl8PlayType.title}]" else type.title
-        val maxCount = if (type == LotteryType.KL8) 14 else 16
+        val maxCount = when (type) {
+            LotteryType.KL8 -> 14
+            LotteryType.FC3D -> 10
+            else -> 16
+        }
         if (selected.size < minCount) {
             _uiState.value = _uiState.value.copy(
                 errorMessage = "选号池号码不足：" + titleText + "至少需要选择 " + minCount + " 个红球"
@@ -1603,7 +1607,7 @@ class LotteryViewModel @JvmOverloads constructor(
         val blueList = when (type) {
             LotteryType.SSQ -> listOf((1..16).random())
             LotteryType.DLT -> (1..12).shuffled().take(2).sorted()
-            LotteryType.KL8 -> emptyList()
+            LotteryType.KL8, LotteryType.FC3D -> emptyList()
         }
         val playSuffix = if (type == LotteryType.KL8) "[${_uiState.value.shrinkConfig.kl8PlayType.title}]" else ""
         val strategy = "复式缩水$playSuffix[" + _uiState.value.shrinkConfig.wheelMode.title + "]"
