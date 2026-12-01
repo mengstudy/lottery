@@ -185,7 +185,8 @@ fun ToolsScreen(
                                 LotteryType.SSQ -> "含 1 码蓝球"
                                 LotteryType.DLT -> "含 2 码后区蓝球"
                                 LotteryType.KL8 -> "选十玩法推荐"
-                                LotteryType.FC3D -> "百十个三位(0~9)"
+                                LotteryType.FC3D, LotteryType.PL3 -> "百十个三位(0~9)"
+                                LotteryType.PL5 -> "万千百十个(0~9)"
                             },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -633,7 +634,7 @@ private fun SingleBetResultCard(
                     }
                 }
             }
-            LotteryType.FC3D -> {
+            LotteryType.FC3D, LotteryType.PL3, LotteryType.PL5 -> {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

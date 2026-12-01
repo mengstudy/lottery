@@ -18,9 +18,9 @@ data class CandidateRules(
         }
         if (hardStrategy == "CONSECUTIVE" && reds.sorted().zipWithNext().none { (a, b) -> b == a + 1 }) return "缺少连号"
         if (fusion) {
-            val max = when (type) {
-                LotteryType.KL8 -> minOf(4, maxOf(1, redCount - 1))
-                LotteryType.FC3D -> 2
+            val max = when {
+                type == LotteryType.KL8 -> minOf(4, maxOf(1, redCount - 1))
+                type.isDigitType -> minOf(4, maxOf(1, redCount - 1))
                 else -> 4
             }
             if (otherPools.any { other -> reds.count { it in other } !in 1..max }) return "不满足他人号码重叠约束"
@@ -31,9 +31,9 @@ data class CandidateRules(
     fun requireFeasible() {
         require(hardStrategy != "CONSECUTIVE" || redCount >= 2) { "当前玩法无法满足连号条件" }
         if (!fusion) return
-        val high = when (type) {
-            LotteryType.KL8 -> minOf(4, maxOf(1, redCount - 1))
-            LotteryType.FC3D -> 2
+        val high = when {
+            type == LotteryType.KL8 -> minOf(4, maxOf(1, redCount - 1))
+            type.isDigitType -> minOf(4, maxOf(1, redCount - 1))
             else -> 4
         }
         val totalNumbers = type.maxRedNumber - type.minRedNumber + 1

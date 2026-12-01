@@ -18,9 +18,9 @@ object AiPromptBuilder {
             system() + "\n8. 请勿进行冗长的逐一验算思考，直接给出简明分析并务必完整输出【推荐第N注】与【策略总结】。",
             prompt
         )
-        val maxOverlap = when (r.lotteryType) {
-            LotteryType.KL8 -> minOf(4, maxOf(1, r.kl8PlayType.pickCount - 1))
-            LotteryType.FC3D -> 2
+        val maxOverlap = when {
+            r.lotteryType == LotteryType.KL8 -> minOf(4, maxOf(1, r.kl8PlayType.pickCount - 1))
+            r.lotteryType.isDigitType -> minOf(4, maxOf(1, r.lotteryType.redCount - 1))
             else -> 4
         }
         val fusionLadderHint = if (r.mode == AiAnalysisMode.HEART_FUSION) {
@@ -90,9 +90,9 @@ object AiPromptBuilder {
         isSelectionMode: Boolean = false
     ): String {
         val sb = StringBuilder()
-        val maxOverlap = when (lotteryType) {
-            LotteryType.KL8 -> minOf(4, maxOf(1, kl8PlayType.pickCount - 1))
-            LotteryType.FC3D -> 2
+        val maxOverlap = when {
+            lotteryType == LotteryType.KL8 -> minOf(4, maxOf(1, kl8PlayType.pickCount - 1))
+            lotteryType.isDigitType -> minOf(4, maxOf(1, lotteryType.redCount - 1))
             else -> 4
         }
         if (lotteryType == LotteryType.KL8) {

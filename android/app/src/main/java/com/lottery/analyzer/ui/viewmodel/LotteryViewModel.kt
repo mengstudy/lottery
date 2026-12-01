@@ -1254,7 +1254,7 @@ class LotteryViewModel @JvmOverloads constructor(
             val blueList = when (type) {
                 LotteryType.SSQ -> listOf((1..16).random())
                 LotteryType.DLT -> (1..12).shuffled().take(2).sorted()
-                LotteryType.KL8, LotteryType.FC3D -> emptyList()
+                LotteryType.KL8, LotteryType.FC3D, LotteryType.PL3, LotteryType.PL5 -> emptyList()
             }
             val strategy = "$strategyPrefix#${index + 1}"
             val draft = PredictionDraft(
@@ -1556,9 +1556,9 @@ class LotteryViewModel @JvmOverloads constructor(
         val config = _uiState.value.shrinkConfig
         val minCount = if (type == LotteryType.KL8) config.kl8PlayType.pickCount else type.redCount
         val titleText = if (type == LotteryType.KL8) "快乐8[${config.kl8PlayType.title}]" else type.title
-        val maxCount = when (type) {
-            LotteryType.KL8 -> 14
-            LotteryType.FC3D -> 10
+        val maxCount = when {
+            type == LotteryType.KL8 -> 14
+            type.isDigitType -> 10
             else -> 16
         }
         if (selected.size < minCount) {
@@ -1607,7 +1607,7 @@ class LotteryViewModel @JvmOverloads constructor(
         val blueList = when (type) {
             LotteryType.SSQ -> listOf((1..16).random())
             LotteryType.DLT -> (1..12).shuffled().take(2).sorted()
-            LotteryType.KL8, LotteryType.FC3D -> emptyList()
+            LotteryType.KL8, LotteryType.FC3D, LotteryType.PL3, LotteryType.PL5 -> emptyList()
         }
         val playSuffix = if (type == LotteryType.KL8) "[${_uiState.value.shrinkConfig.kl8PlayType.title}]" else ""
         val strategy = "复式缩水$playSuffix[" + _uiState.value.shrinkConfig.wheelMode.title + "]"

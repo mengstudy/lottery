@@ -58,9 +58,8 @@ object CandidatePoolEngine {
             return if (rules.type.keepRedOrder) picked.shuffled(random) else picked.sorted()
         }
         val desired = maxOf(limit,r.betCount)
-        val maxOverlap = when (r.lotteryType) {
-            LotteryType.KL8 -> minOf(4, maxOf(1, rules.redCount - 1))
-            LotteryType.FC3D -> 2
+        val maxOverlap = when {
+            r.lotteryType == LotteryType.KL8 || r.lotteryType.isDigitType -> minOf(4, maxOf(1, rules.redCount - 1))
             else -> 4
         }
         val overlapBuckets = mutableMapOf<Int, Int>()

@@ -60,7 +60,7 @@ object AiAnalysisFactsBuilder {
             (1..type.maxBlueNumber).associateWith { blueMissing[it] })
         checkCancelled()
         val analysis = LotteryAnalysisEngine.analyze(latest, missing, type)
-        val window = if (options.enabled && type != LotteryType.KL8 && type != LotteryType.FC3D) {
+        val window = if (options.enabled && type.supportsWindowStrategy) {
             AiWindowContext(WindowStrategyEngine.analyze(type, filtered, options.periods, checkCancelled), options.strategy)
         } else null
         checkCancelled()

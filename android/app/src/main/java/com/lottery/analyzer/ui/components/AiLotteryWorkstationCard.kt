@@ -373,7 +373,7 @@ fun AiLotteryWorkstationCard(
                 }
             }
 
-            if (lotteryType != LotteryType.KL8 && lotteryType != LotteryType.FC3D) {
+            if (lotteryType.supportsWindowStrategy) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     androidx.compose.material3.Switch(
                         checked = windowOptions.enabled,
@@ -454,7 +454,7 @@ fun AiLotteryWorkstationCard(
                 Button(
                     onClick = { onRunAnalysis(selectedMode, selectedBetCount) },
                     enabled = !isLoading && aiConfig.apiKey.isNotBlank() && collectionError == null &&
-                        (lotteryType == LotteryType.KL8 || lotteryType == LotteryType.FC3D || !windowOptions.enabled || validWindow != null),
+                        (!lotteryType.supportsWindowStrategy || !windowOptions.enabled || validWindow != null),
                     colors = ButtonDefaults.buttonColors(containerColor = PurplePrimary)
                 ) {
                     if (isLoading) {

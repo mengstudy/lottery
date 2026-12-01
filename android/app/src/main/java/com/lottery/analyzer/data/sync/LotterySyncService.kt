@@ -62,13 +62,15 @@ class LotterySyncService(
     }
 
     private suspend fun fetchPage(type: LotteryType, page: Int, size: Int): LotteryPage {
-        val url = when (type) {
-            LotteryType.DLT -> "https://webapi.sporttery.cn/gateway/lottery/getHistoryPageListV1.qry?gameNo=85&provinceId=0&pageSize=$size&isVerify=1&pageNo=$page"
-            else -> "https://www.cwl.gov.cn/cwl_admin/front/cwlkj/search/kjxx/findDrawNotice?name=${type.code}&pageNo=$page&pageSize=$size&systemType=PC"
+        val gameNo = type.sportteryGameNo
+        val url = if (gameNo != null) {
+            "https://webapi.sporttery.cn/gateway/lottery/getHistoryPageListV1.qry?gameNo=$gameNo&provinceId=0&pageSize=$size&isVerify=1&pageNo=$page"
+        } else {
+            "https://www.cwl.gov.cn/cwl_admin/front/cwlkj/search/kjxx/findDrawNotice?name=${type.code}&pageNo=$page&pageSize=$size&systemType=PC"
         }
         val request = Request.Builder().url(url)
             .header("User-Agent", "Mozilla/5.0")
-            .header("Referer", if (type == LotteryType.DLT) "https://www.lottery.gov.cn/" else "https://www.cwl.gov.cn/").build()
+            .header("Referer", if (type.isSportteryApi) "https://www.lottery.gov.cn/" else "https://www.cwl.gov.cn/").build()
         val (code, body) = client.newCall(request).executeAndReadString()
         check(code in 200..299) { "HTTP $code" }
         check(body.isNotBlank()) { "数据源返回空正文，无法确认同步完整性" }

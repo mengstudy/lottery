@@ -31,6 +31,7 @@ import com.lottery.analyzer.data.model.LotteryType
 import com.lottery.analyzer.ui.theme.BluePrimary
 import com.lottery.analyzer.ui.theme.GreenPrimary
 import com.lottery.analyzer.ui.theme.OrangePrimary
+import com.lottery.analyzer.ui.theme.PurplePrimary
 import com.lottery.analyzer.ui.theme.RedPrimary
 import com.lottery.analyzer.ui.theme.TextPrimary
 import com.lottery.analyzer.ui.theme.TextSecondary
@@ -44,10 +45,10 @@ fun LotteryTypeSelectorBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(Color.White)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         LotteryType.values().forEach { type ->
             val isSelected = type == currentType
@@ -56,6 +57,8 @@ fun LotteryTypeSelectorBar(
                 LotteryType.DLT -> BluePrimary
                 LotteryType.KL8 -> OrangePrimary
                 LotteryType.FC3D -> GreenPrimary
+                LotteryType.PL3 -> Color(0xFF00897B)
+                LotteryType.PL5 -> PurplePrimary
             }
 
             val bgColor by animateColorAsState(
@@ -81,43 +84,48 @@ fun LotteryTypeSelectorBar(
                     .weight(1f)
                     .then(
                         if (isSelected) {
-                            Modifier.shadow(elevation = 3.dp, shape = RoundedCornerShape(10.dp))
+                            Modifier.shadow(elevation = 3.dp, shape = RoundedCornerShape(9.dp))
                         } else Modifier
                     )
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(9.dp))
                     .background(bgColor)
                     .clickable { onSelectType(type) }
-                    .padding(vertical = 8.dp),
+                    .padding(horizontal = 2.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        // 提示圆点
                         Box(
                             modifier = Modifier
-                                .size(6.dp)
+                                .size(4.dp)
                                 .clip(CircleShape)
                                 .background(if (isSelected) Color.White else activeColor)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(2.dp))
                         Text(
                             text = type.title,
-                            fontSize = 13.sp,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            softWrap = false,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             color = textColor
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(1.dp))
 
                     Text(
                         text = when (type) {
-                            LotteryType.SSQ -> "6+1红蓝"
-                            LotteryType.DLT -> "5+2前后区"
+                            LotteryType.SSQ -> "6+1"
+                            LotteryType.DLT -> "5+2"
                             LotteryType.KL8 -> "80选20"
-                            LotteryType.FC3D -> "0~9三位"
+                            LotteryType.FC3D -> "3位"
+                            LotteryType.PL3 -> "3位"
+                            LotteryType.PL5 -> "5位"
                         },
-                        fontSize = 10.sp,
+                        fontSize = 9.sp,
+                        maxLines = 1,
+                        softWrap = false,
                         color = subTextColor
                     )
                 }

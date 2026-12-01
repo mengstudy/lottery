@@ -15,5 +15,5 @@ object PredictionSchema {
         .filterKeys { it !in existingColumns }
         .map { (name, definition) -> "ALTER TABLE user_predictions ADD COLUMN $name $definition" }
 
-    const val QUARANTINE_INVALID_TYPES = "UPDATE user_predictions SET quarantined = 1 WHERE quarantined = 0 AND lottery_type NOT IN ('SSQ','DLT','KL8','FC3D')"
+    const val QUARANTINE_INVALID_TYPES = "UPDATE user_predictions SET quarantined = 1 WHERE quarantined = 0 AND lottery_type NOT IN ('SSQ','DLT','KL8','FC3D','PL3','PL5')"
 }

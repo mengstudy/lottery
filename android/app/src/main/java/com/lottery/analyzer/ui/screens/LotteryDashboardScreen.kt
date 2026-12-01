@@ -323,7 +323,7 @@ private fun LotteryBallsCard(analysis: IssueAnalysis) {
                         }
                     }
                 }
-                LotteryType.FC3D -> {
+                LotteryType.FC3D, LotteryType.PL3 -> {
                     val posLabels = listOf("百位", "十位", "个位")
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -338,6 +338,33 @@ private fun LotteryBallsCard(analysis: IssueAnalysis) {
                                     style = BallStyle.RED,
                                     size = 44.dp,
                                     fontSize = 18,
+                                    badgeText = "$missing"
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = posLabels.getOrElse(idx) { "" },
+                                    fontSize = 11.sp,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+                LotteryType.PL5 -> {
+                    val posLabels = listOf("万位", "千位", "百位", "十位", "个位")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        analysis.redBalls.forEachIndexed { idx, ball ->
+                            val missing = analysis.redMissingValues.getOrElse(idx) { 0 }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                LotteryBall(
+                                    number = ball,
+                                    style = BallStyle.RED,
+                                    size = 38.dp,
+                                    fontSize = 15,
                                     badgeText = "$missing"
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))

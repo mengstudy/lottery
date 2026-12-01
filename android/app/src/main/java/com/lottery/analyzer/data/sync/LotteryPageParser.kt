@@ -28,10 +28,10 @@ object LotteryPageParser {
 
     fun parse(type: LotteryType, text: String): LotteryPage {
         val root = JsonParser.parseString(text).asJsonObject
-        val container = if (type == LotteryType.DLT) {
+        val container = if (type.isSportteryApi) {
             requireNotNull(root.getAsJsonObject("value")) { "Missing lottery response value" }
         } else root
-        val name = if (type == LotteryType.DLT) "list" else "result"
+        val name = if (type.isSportteryApi) "list" else "result"
         val array = requireNotNull(container.getAsJsonArray(name)) { "Missing lottery record array" }
         val records = mutableListOf<LotteryRecord>()
         for (item in array) {
@@ -48,17 +48,17 @@ object LotteryPageParser {
     }
 
     private fun parseRecord(type: LotteryType, item: JsonObject): LotteryRecord {
-        val issue = item.get(if (type == LotteryType.DLT) "lotteryDrawNum" else "code").asString.trim()
+        val issue = item.get(if (type.isSportteryApi) "lotteryDrawNum" else "code").asString.trim()
         require(issue.isNotBlank() && issue.length <= 12 && issue.all { it in '0'..'9' })
-        val date = item.get(if (type == LotteryType.DLT) "lotteryDrawTime" else "date").asString.take(10)
+        val date = item.get(if (type.isSportteryApi) "lotteryDrawTime" else "date").asString.take(10)
         LocalDate.parse(date)
         val reds: List<Int>
         val blues: List<Int>
-        if (type == LotteryType.DLT) {
+        if (type.isSportteryApi) {
             val numbers = item.get("lotteryDrawResult").asString.trim().split(spaces).map { it.toInt() }
-            require(numbers.size == 7)
-            reds = numbers.take(5)
-            blues = numbers.drop(5)
+            require(numbers.size == type.redCount + type.blueCount)
+            reds = numbers.take(type.redCount)
+            blues = numbers.drop(type.redCount)
         } else {
             reds = item.get("red").asString.split(',').map { it.trim().toInt() }
             blues = if (type.blueCount > 0) item.get("blue").asString.split(',').map { it.trim().toInt() } else emptyList()

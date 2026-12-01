@@ -100,7 +100,7 @@ object LotteryAnalysisEngine {
                 val z4 = redBalls.count { it in 61..80 }
                 "$z1:$z2:$z3:$z4"
             }
-            LotteryType.FC3D -> {
+            LotteryType.FC3D, LotteryType.PL3, LotteryType.PL5 -> {
                 val z1 = redBalls.count { it in 0..2 }
                 val z2 = redBalls.count { it in 3..6 }
                 val z3 = redBalls.count { it in 7..9 }
@@ -378,7 +378,7 @@ object LotteryAnalysisEngine {
                     }
                 }
             }
-            LotteryType.FC3D -> {
+            LotteryType.FC3D, LotteryType.PL3 -> {
                 val predReds = prediction.redBalls
                 val actualReds = actualDraw.redBalls
                 val positionalHits = predReds.zip(actualReds).count { (a, b) -> a == b }
@@ -389,6 +389,17 @@ object LotteryAnalysisEngine {
                     isGroupMatch && distinctActual == 2 -> { summary = "🎉 组选3中奖！(单注346元)"; isWon = true }
                     isGroupMatch && distinctActual == 3 -> { summary = "🎉 组选6中奖！(单注173元)"; isWon = true }
                     else -> summary = "未中奖 (按位命中 $positionalHits 个，包含 ${predReds.count { it in actualRedSet }} 个数字)"
+                }
+            }
+            LotteryType.PL5 -> {
+                val predReds = prediction.redBalls
+                val actualReds = actualDraw.redBalls
+                val positionalHits = predReds.zip(actualReds).count { (a, b) -> a == b }
+                if (positionalHits == 5) {
+                    summary = "🎉 一等奖 (直选全中，单注10万元)"
+                    isWon = true
+                } else {
+                    summary = "未中奖 (按位命中 $positionalHits 个，包含 ${predReds.count { it in actualRedSet }} 个数字)"
                 }
             }
         }

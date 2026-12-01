@@ -311,7 +311,7 @@ private fun HistoryItemCard(
                         }
                     }
                 }
-                LotteryType.FC3D -> {
+                LotteryType.FC3D, LotteryType.PL3, LotteryType.PL5 -> {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),

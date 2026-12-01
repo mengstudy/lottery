@@ -226,7 +226,8 @@ fun TrendChartScreen(
                     LotteryType.SSQ -> 6
                     LotteryType.DLT -> 5
                     LotteryType.KL8 -> 10
-                    LotteryType.FC3D -> 3
+                    LotteryType.FC3D, LotteryType.PL3 -> 3
+                    LotteryType.PL5 -> 5
                 }
                 for (k in 0 until minOf(redCount, RED_LINE_PALETTE.size)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

@@ -60,7 +60,7 @@ object LotteryShrinkEngine {
             LotteryType.SSQ -> 16 // C(16, 6) = 8,008
             LotteryType.DLT -> 16 // C(16, 5) = 4,368
             LotteryType.KL8 -> 14 // C(14, 10) = 1,001 (安全控制贪心保奖计算在秒级内完成)
-            LotteryType.FC3D -> 10 // C(10, 3) = 120
+            LotteryType.FC3D, LotteryType.PL3, LotteryType.PL5 -> 10 // 0~9 共 10 码
         }
         if (distinctPool.size > maxPoolSize) {
             return ShrinkResult(

@@ -28,8 +28,8 @@ object LotteryBetGenerator {
                 pickedReds.addAll(warmPool.take(3))
                 pickedReds.addAll(coldPool.take(2))
             }
-            LotteryType.FC3D -> {
-                // 福彩3D百十个位：允许重复，保留位序
+            LotteryType.FC3D, LotteryType.PL3, LotteryType.PL5 -> {
+                // 数字排列型按位生成：允许重复，保留位序
                 val weightedPool = (hotPool + hotPool + warmPool + type.redRange.toList()).ifEmpty { type.redRange.toList() }
                 repeat(type.redCount) {
                     pickedReds.add(weightedPool.random())
@@ -65,8 +65,8 @@ object LotteryBetGenerator {
                 val bluePool = (1..12).shuffled()
                 pickedBlues.addAll(bluePool.take(2))
             }
-            LotteryType.KL8, LotteryType.FC3D -> {
-                // 快乐8、福彩3D无蓝球
+            LotteryType.KL8, LotteryType.FC3D, LotteryType.PL3, LotteryType.PL5 -> {
+                // 无蓝球
             }
         }
 

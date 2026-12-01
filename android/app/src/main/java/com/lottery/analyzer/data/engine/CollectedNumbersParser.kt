@@ -18,7 +18,7 @@ object CollectedNumbersParser {
             val all=mutableListOf<Int>()
             for(token in tokens) {
                 check()
-                val parts = if (isRed && type == LotteryType.FC3D && token.length == 3) {
+                val parts = if (isRed && type.isDigitType && token.length == type.redCount) {
                     token.map { it.toString() }
                 } else {
                     require(token.length<=2||token.length%2==0){"连写数字长度为奇数，不能确定号码边界"}

@@ -138,6 +138,44 @@ object DatabaseHelper {
                     db.execSQL("CREATE INDEX IF NOT EXISTS idx_fc3d_issue ON lottery_results(issue);")
                     db.execSQL("CREATE INDEX IF NOT EXISTS idx_fc3d_draw_date ON lottery_results(draw_date);")
                 }
+                "pl3_lottery.db" -> {
+                    // 排列3 PL3
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS lottery_results (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            issue TEXT UNIQUE NOT NULL,
+                            red_1 INTEGER NOT NULL,
+                            red_2 INTEGER NOT NULL,
+                            red_3 INTEGER NOT NULL,
+                            draw_date DATE NOT NULL,
+                            region TEXT
+                        );
+                        """.trimIndent()
+                    )
+                    db.execSQL("CREATE INDEX IF NOT EXISTS idx_pl3_issue ON lottery_results(issue);")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS idx_pl3_draw_date ON lottery_results(draw_date);")
+                }
+                "pl5_lottery.db" -> {
+                    // 排列5 PL5
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS lottery_results (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            issue TEXT UNIQUE NOT NULL,
+                            red_1 INTEGER NOT NULL,
+                            red_2 INTEGER NOT NULL,
+                            red_3 INTEGER NOT NULL,
+                            red_4 INTEGER NOT NULL,
+                            red_5 INTEGER NOT NULL,
+                            draw_date DATE NOT NULL,
+                            region TEXT
+                        );
+                        """.trimIndent()
+                    )
+                    db.execSQL("CREATE INDEX IF NOT EXISTS idx_pl5_issue ON lottery_results(issue);")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS idx_pl5_draw_date ON lottery_results(draw_date);")
+                }
                 "user_predictions.db" -> {
                     // 用户预测与选号策略记录库
                     db.execSQL(

@@ -142,8 +142,13 @@ class LotteryDao(private val context: Context) {
                         put("red_${i + 1}", record.redBalls.getOrElse(i) { 0 })
                     }
                 }
-                LotteryType.FC3D -> {
+                LotteryType.FC3D, LotteryType.PL3 -> {
                     for (i in 0 until 3) {
+                        put("red_${i + 1}", record.redBalls.getOrElse(i) { 0 })
+                    }
+                }
+                LotteryType.PL5 -> {
+                    for (i in 0 until 5) {
                         put("red_${i + 1}", record.redBalls.getOrElse(i) { 0 })
                     }
                 }
@@ -177,8 +182,13 @@ class LotteryDao(private val context: Context) {
                     redBalls.add(cursor.getInt(cursor.getColumnIndexOrThrow("red_$i")))
                 }
             }
-            LotteryType.FC3D -> {
+            LotteryType.FC3D, LotteryType.PL3 -> {
                 for (i in 1..3) {
+                    redBalls.add(cursor.getInt(cursor.getColumnIndexOrThrow("red_$i")))
+                }
+            }
+            LotteryType.PL5 -> {
+                for (i in 1..5) {
                     redBalls.add(cursor.getInt(cursor.getColumnIndexOrThrow("red_$i")))
                 }
             }

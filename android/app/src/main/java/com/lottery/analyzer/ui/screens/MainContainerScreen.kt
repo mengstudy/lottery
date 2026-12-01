@@ -78,6 +78,8 @@ fun MainContainerScreen(viewModel: LotteryViewModel) {
         LotteryType.DLT -> listOf(Color(0xFF1565C0), BluePrimary)
         LotteryType.KL8 -> listOf(Color(0xFFD84315), OrangePrimary)
         LotteryType.FC3D -> listOf(Color(0xFF2E7D32), Color(0xFF43A047))
+        LotteryType.PL3 -> listOf(Color(0xFF00695C), Color(0xFF00897B))
+        LotteryType.PL5 -> listOf(Color(0xFF6A1B9A), Color(0xFF8E24AA))
     }
     val activeColor = themeColors.last()
 
@@ -140,6 +142,8 @@ fun MainContainerScreen(viewModel: LotteryViewModel) {
                                                             LotteryType.DLT -> BluePrimary
                                                             LotteryType.KL8 -> OrangePrimary
                                                             LotteryType.FC3D -> Color(0xFF43A047)
+                                                            LotteryType.PL3 -> Color(0xFF00897B)
+                                                            LotteryType.PL5 -> Color(0xFF8E24AA)
                                                         }
                                                     )
                                             )

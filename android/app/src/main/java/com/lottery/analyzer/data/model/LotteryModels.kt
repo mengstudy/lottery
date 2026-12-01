@@ -51,16 +51,55 @@ enum class LotteryType(
         blueCount = 0,
         dbName = "fc3d_lottery.db",
         minRedNumber = 0
+    ),
+    PL3(
+        code = "pl3",
+        title = "排列3",
+        subtitle = "3位数字(0~9)",
+        maxRedNumber = 9,
+        redCount = 3,
+        maxBlueNumber = 0,
+        blueCount = 0,
+        dbName = "pl3_lottery.db",
+        minRedNumber = 0
+    ),
+    PL5(
+        code = "pl5",
+        title = "排列5",
+        subtitle = "5位数字(0~9)",
+        maxRedNumber = 9,
+        redCount = 5,
+        maxBlueNumber = 0,
+        blueCount = 0,
+        dbName = "pl5_lottery.db",
+        minRedNumber = 0
     );
 
     /** 红球/主号码合法范围 */
     val redRange: IntRange get() = minRedNumber..maxRedNumber
 
-    /** 单注内是否允许重复号码（如福彩3D组三、豹子） */
-    val allowDuplicateRed: Boolean get() = this == FC3D
+    /** 是否为数字排列型彩种（0~9、可重复、按位有序） */
+    val isDigitType: Boolean get() = this == FC3D || this == PL3 || this == PL5
 
-    /** 是否保留开奖与投注的原始位序（百位、十位、个位） */
-    val keepRedOrder: Boolean get() = this == FC3D
+    /** 是否使用体彩中心 Sporttery 接口 */
+    val isSportteryApi: Boolean get() = this == DLT || this == PL3 || this == PL5
+
+    /** 体彩中心接口 gameNo 参数 */
+    val sportteryGameNo: String? get() = when (this) {
+        DLT -> "85"
+        PL3 -> "35"
+        PL5 -> "350133"
+        else -> null
+    }
+
+    /** 是否支持窗口频次策略 */
+    val supportsWindowStrategy: Boolean get() = this == SSQ || this == DLT
+
+    /** 单注内是否允许重复号码（如福彩3D/排列3/排列5） */
+    val allowDuplicateRed: Boolean get() = isDigitType
+
+    /** 是否保留开奖与投注的原始位序 */
+    val keepRedOrder: Boolean get() = isDigitType
 }
 
 /**

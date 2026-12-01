@@ -107,9 +107,9 @@ fun ShrinkFilterCard(
     val context = LocalContext.current
     var isFilterExpanded by remember { mutableStateOf(false) }
     val targetMinBalls = if (lotteryType == LotteryType.KL8) config.kl8PlayType.pickCount else lotteryType.redCount
-    val maxAllowedBalls = when (lotteryType) {
-        LotteryType.KL8 -> 14
-        LotteryType.FC3D -> 10
+    val maxAllowedBalls = when {
+        lotteryType == LotteryType.KL8 -> 14
+        lotteryType.isDigitType -> 10
         else -> 16
     }
 
@@ -242,7 +242,8 @@ fun ShrinkFilterCard(
                             LotteryType.SSQ -> 10
                             LotteryType.DLT -> 9
                             LotteryType.KL8 -> 14
-                            LotteryType.FC3D -> 6
+                            LotteryType.FC3D, LotteryType.PL3 -> 6
+                            LotteryType.PL5 -> 7
                         }
                         val pool = lotteryType.redRange.shuffled().take(pickCount).toSet()
                         onSetBalls(pool)
