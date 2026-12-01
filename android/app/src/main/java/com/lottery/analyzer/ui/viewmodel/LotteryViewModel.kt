@@ -85,6 +85,9 @@ data class LotteryUiState(
     val predictionSaveError: String? = null,
     // AI 大模型状态
     val aiConfig: AiConfig = AiConfig(),
+    val modelRegistry: AiModelRegistryState = AiModelRegistryState(),
+    val backupAiConfig: AiConfig? = null,
+    val aiFailoverNotice: String? = null,
     val isAiLoading: Boolean = false,
     val aiResult: AiRecommendationResult? = null,
     val aiWindowOptions: AiWindowOptions = AiWindowOptions(),
@@ -190,8 +193,22 @@ class LotteryViewModel @JvmOverloads constructor(
         val restoredPlay = runCatching { Kl8PlayType.valueOf(savedStateHandle.get<String>("play") ?: "XUAN_TEN") }.getOrDefault(Kl8PlayType.XUAN_TEN)
         viewModelScope.launch {
             try {
-                val config = configMutex.withLock { withContext(ioDispatcher) { aiConfigPreferences.getAiConfig() } }
-                if (configGeneration == 0) _uiState.value = _uiState.value.copy(aiConfig = config)
+                val (config, registry, backup) = configMutex.withLock {
+                    withContext(ioDispatcher) {
+                        Triple(
+                            aiConfigPreferences.getAiConfig(),
+                            aiConfigPreferences.getModelRegistry(),
+                            aiConfigPreferences.getBackupAiConfig()
+                        )
+                    }
+                }
+                if (configGeneration == 0) {
+                    _uiState.value = _uiState.value.copy(
+                        aiConfig = config,
+                        modelRegistry = registry,
+                        backupAiConfig = backup
+                    )
+                }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 if (configGeneration == 0) _uiState.value = _uiState.value.copy(aiError = "AI配置读取失败，请重新配置：${e.message}")
@@ -761,10 +778,154 @@ class LotteryViewModel @JvmOverloads constructor(
         clearAiResult()
         viewModelScope.launch {
             try {
-                configMutex.withLock { withContext(ioDispatcher) { aiConfigPreferences.saveAiConfig(config) } }
-                if (generation == configGeneration) _uiState.value = _uiState.value.copy(aiConfig = config, aiError = null)
+                val (registry, backup) = configMutex.withLock {
+                    withContext(ioDispatcher) {
+                        aiConfigPreferences.saveAiConfig(config)
+                        aiConfigPreferences.getModelRegistry() to aiConfigPreferences.getBackupAiConfig()
+                    }
+                }
+                if (generation == configGeneration) {
+                    _uiState.value = _uiState.value.copy(
+                        aiConfig = config,
+                        modelRegistry = registry,
+                        backupAiConfig = backup,
+                        aiError = null
+                    )
+                }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { if (generation == configGeneration) _uiState.value = _uiState.value.copy(aiError = "配置保存失败：${e.message}", showAiSettingsDialog = true) }
+        }
+    }
+
+    fun upsertModelProfile(
+        profile: AiModelProfile,
+        apiKey: String?,
+        setAsDefault: Boolean = false,
+        setAsBackup: Boolean = false
+    ) {
+        val generation = ++configGeneration
+        clearAiResult()
+        viewModelScope.launch {
+            try {
+                val (registry, defConfig, backup) = configMutex.withLock {
+                    withContext(ioDispatcher) {
+                        val next = aiConfigPreferences.upsertModelProfile(profile, apiKey, setAsDefault, setAsBackup)
+                        Triple(next, aiConfigPreferences.getAiConfig(), aiConfigPreferences.getBackupAiConfig())
+                    }
+                }
+                if (generation == configGeneration) {
+                    _uiState.value = _uiState.value.copy(
+                        modelRegistry = registry,
+                        aiConfig = defConfig,
+                        backupAiConfig = backup,
+                        aiError = null
+                    )
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                if (generation == configGeneration) {
+                    _uiState.value = _uiState.value.copy(aiError = "模型保存失败：${e.message}")
+                }
+            }
+        }
+    }
+
+    fun deleteModelProfile(profileId: String) {
+        val generation = ++configGeneration
+        clearAiResult()
+        viewModelScope.launch {
+            try {
+                val (registry, defConfig, backup) = configMutex.withLock {
+                    withContext(ioDispatcher) {
+                        val next = aiConfigPreferences.deleteModelProfile(profileId)
+                        Triple(next, aiConfigPreferences.getAiConfig(), aiConfigPreferences.getBackupAiConfig())
+                    }
+                }
+                if (generation == configGeneration) {
+                    _uiState.value = _uiState.value.copy(
+                        modelRegistry = registry,
+                        aiConfig = defConfig,
+                        backupAiConfig = backup,
+                        aiError = null
+                    )
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                if (generation == configGeneration) {
+                    _uiState.value = _uiState.value.copy(aiError = "删除模型失败：${e.message}")
+                }
+            }
+        }
+    }
+
+    fun setDefaultModelProfile(profileId: String) {
+        val generation = ++configGeneration
+        clearAiResult()
+        viewModelScope.launch {
+            try {
+                val (registry, defConfig, backup) = configMutex.withLock {
+                    withContext(ioDispatcher) {
+                        val next = aiConfigPreferences.setDefaultModelProfile(profileId)
+                        Triple(next, aiConfigPreferences.getAiConfig(), aiConfigPreferences.getBackupAiConfig())
+                    }
+                }
+                if (generation == configGeneration) {
+                    _uiState.value = _uiState.value.copy(
+                        modelRegistry = registry,
+                        aiConfig = defConfig,
+                        backupAiConfig = backup,
+                        aiError = null
+                    )
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                if (generation == configGeneration) {
+                    _uiState.value = _uiState.value.copy(aiError = "设置默认模型失败：${e.message}")
+                }
+            }
+        }
+    }
+
+    fun setBackupModelProfile(profileId: String?) {
+        val generation = ++configGeneration
+        viewModelScope.launch {
+            try {
+                val (registry, backup) = configMutex.withLock {
+                    withContext(ioDispatcher) {
+                        val next = aiConfigPreferences.setBackupModelProfile(profileId)
+                        next to aiConfigPreferences.getBackupAiConfig()
+                    }
+                }
+                if (generation == configGeneration) {
+                    _uiState.value = _uiState.value.copy(
+                        modelRegistry = registry,
+                        backupAiConfig = backup,
+                        aiError = null
+                    )
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                if (generation == configGeneration) {
+                    _uiState.value = _uiState.value.copy(aiError = "设置备用模型失败：${e.message}")
+                }
+            }
+        }
+    }
+
+    suspend fun loadConfigForProfile(profileId: String): AiConfig? {
+        return configMutex.withLock {
+            withContext(ioDispatcher) { aiConfigPreferences.getConfigForProfile(profileId) }
+        }
+    }
+
+    fun testModelProfileConnection(profileId: String) {
+        viewModelScope.launch {
+            val config = loadConfigForProfile(profileId)
+            if (config == null) {
+                _uiState.value = _uiState.value.copy(aiTestMessage = "❌ 未找到该模型配置")
+                return@launch
+            }
+            testAiConnection(config)
         }
     }
 
@@ -853,7 +1014,7 @@ class LotteryViewModel @JvmOverloads constructor(
         aiTestJob?.cancel()
         aiJob?.cancel()
         aiJob = viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isAiLoading = true, aiError = null, aiResult = null)
+            _uiState.value = _uiState.value.copy(isAiLoading = true, aiError = null, aiResult = null, aiFailoverNotice = null)
             try {
                 val facts = withContext(computeDispatcher) {
                     val context = coroutineContext
@@ -880,17 +1041,67 @@ class LotteryViewModel @JvmOverloads constructor(
                 val request=contextual.copy(selectionContext=selection)
                 val archived = ArchivedAiRecommendationClient(recommendationClient ?: aiService, archiveStore,
                     ArchiveProcessSession.id, ioDispatcher)
-                val result = archived.generate(request, collectionSnapshot(state, state.nextIssueTarget))
+                val snapshot = collectionSnapshot(state, state.nextIssueTarget)
+                val primaryResult = archived.generate(request, snapshot)
+
                 if (generation != aiGeneration || _uiState.value.currentType != state.currentType) return@launch
-                _uiState.value = _uiState.value.copy(aiResult = result.getOrNull(), aiError = result.exceptionOrNull()?.message)
+
+                val primaryErr = primaryResult.exceptionOrNull()
+                val backupCfg = state.backupAiConfig?.takeIf { it.apiKey.isNotBlank() }
+                if (primaryResult.isFailure && shouldFailoverToBackup(primaryErr) && backupCfg != null) {
+                    val backupLabel = state.modelRegistry.backupProfile?.alias ?: backupCfg.modelName
+                    val primaryLabel = state.modelRegistry.defaultProfile?.alias ?: state.aiConfig.modelName
+                    _uiState.value = _uiState.value.copy(
+                        aiFailoverNotice = "主模型 [$primaryLabel] 遇故障（超时/限流/服务端异常），正切换备用模型 [$backupLabel] 重试…"
+                    )
+                    val backupResult = archived.generate(request.copy(config = backupCfg), snapshot)
+                    if (generation != aiGeneration || _uiState.value.currentType != state.currentType) return@launch
+                    if (backupResult.isSuccess) {
+                        val finalRes = backupResult.getOrThrow().copy(
+                            failoverNote = "主模型 ($primaryLabel) 异常，已自动由备用模型 ($backupLabel) 接管完成"
+                        )
+                        _uiState.value = _uiState.value.copy(aiResult = finalRes, aiError = null, aiFailoverNotice = null)
+                    } else {
+                        val backupMsg = backupResult.exceptionOrNull()?.message ?: "未知异常"
+                        _uiState.value = _uiState.value.copy(
+                            aiResult = null,
+                            aiError = "主模型失败（${primaryErr?.message}）；切换备用模型 [$backupLabel] 仍失败：$backupMsg",
+                            aiFailoverNotice = null
+                        )
+                    }
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        aiResult = primaryResult.getOrNull(),
+                        aiError = primaryErr?.message,
+                        aiFailoverNotice = null
+                    )
+                }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                if (generation == aiGeneration) _uiState.value = _uiState.value.copy(aiError = e.message ?: "AI推演失败")
+                if (generation == aiGeneration) _uiState.value = _uiState.value.copy(aiError = e.message ?: "AI推演失败", aiFailoverNotice = null)
             } finally {
                 refreshMemoryArchive()
-                if (generation == aiGeneration) _uiState.value = _uiState.value.copy(isAiLoading = false)
+                if (generation == aiGeneration) _uiState.value = _uiState.value.copy(isAiLoading = false, aiFailoverNotice = null)
             }
         }
+    }
+
+    /**
+     * 仅在主模型遇到网络超时、429限流或5xx服务端故障时允许自动切换备用模型
+     */
+    private fun shouldFailoverToBackup(error: Throwable?): Boolean {
+        var cause = error
+        repeat(8) {
+            when (cause) {
+                is java.net.SocketTimeoutException -> return true
+                is com.lottery.analyzer.data.ai.AiHttpFailure -> {
+                    val code = (cause as com.lottery.analyzer.data.ai.AiHttpFailure).statusCode
+                    if (code == 429 || code in 500..599) return true
+                }
+            }
+            cause = cause?.cause
+        }
+        return false
     }
 
     /**

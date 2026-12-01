@@ -186,7 +186,7 @@ class AiLotteryService : AiRecommendationClient {
                     mapOf("role" to "user", "content" to prompt.user)
                 ),
                 "temperature" to config.temperature,
-                "max_tokens" to 1200 // 限制生成长度，避免模型无限思考冗长文本导致超时
+                "max_tokens" to 8192 // 为推理型模型（如星辰/R1）预留充裕输出上限，避免思考过程耗尽token导致正文为空
             )
 
             val jsonString = gson.toJson(requestBodyMap)
@@ -215,10 +215,12 @@ class AiLotteryService : AiRecommendationClient {
                 return@withContext Result.failure(AiHttpFailure(code, "HTTP $code: $errMsg"))
             }
 
-            val content = try {
+            val (content, finishReason) = try {
                 val json = gson.fromJson(body, JsonObject::class.java)
-                val choices = json.getAsJsonArray("choices")
-                choices[0].asJsonObject.getAsJsonObject("message").get("content").asString
+                val choice0 = json.getAsJsonArray("choices")[0].asJsonObject
+                val text = choice0.getAsJsonObject("message").get("content")?.takeUnless { it.isJsonNull }?.asString ?: ""
+                val finish = choice0.get("finish_reason")?.takeUnless { it.isJsonNull }?.asString
+                text to finish
             } catch (e: Exception) {
                 AppLogger.e(TAG, "解析大模型响应 JSON 失败", e)
                 return@withContext Result.failure(Exception("解析大模型响应失败: ${e.message}\n原始响应: $body"))
@@ -234,7 +236,11 @@ class AiLotteryService : AiRecommendationClient {
             }
             val validBets = validation.bets
             val strategySummary = selectionResult?.summary ?: parseStrategySummary(content)
-            AppLogger.i(TAG, "AI核验完成：请求${betCount}注，识别${validation.parsedCount}组，保留${validBets.size}注，剔除原因=${validation.rejectionReasons}")
+            AppLogger.i(TAG, "AI核验完成：请求${betCount}注，识别${validation.parsedCount}组，保留${validBets.size}注，finish=${finishReason}，正文长度=${content.length}，剔除原因=${validation.rejectionReasons}")
+            if (validBets.isEmpty()) {
+                val preview = content.replace("\n", " ").take(160).ifBlank { "<空内容>" }
+                AppLogger.w(TAG, "AI响应未提取到有效方案，内容预览: $preview")
+            }
 
             Result.success(
                 AiRecommendationResult(

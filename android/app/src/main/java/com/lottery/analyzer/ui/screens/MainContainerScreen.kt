@@ -288,15 +288,22 @@ fun MainContainerScreen(viewModel: LotteryViewModel) {
         PendingPredictionDialog(uiState, viewModel::dismissPendingPredictions, viewModel::confirmPendingPredictions, viewModel::markPendingPredictionEdited)
     }
 
-    // 全局 AI 大模型配置弹窗
+    // 全局 AI 大模型管理列表弹窗
     if (uiState.showAiSettingsDialog) {
         AiSettingsDialog(
-            config = uiState.aiConfig,
+            registry = uiState.modelRegistry,
             isLoading = uiState.isAiLoading,
-            testMessage = uiState.aiTestMessage ?: uiState.aiError?.let { "❌ $it" },
+            testMessage = uiState.aiTestMessage,
+            errorMessage = uiState.aiError,
             onDismiss = { viewModel.setAiSettingsDialogVisible(false) },
-            onSaveConfig = { viewModel.updateAiConfig(it) },
+            onSaveProfile = { profile, key, asDefault, asBackup ->
+                viewModel.upsertModelProfile(profile, key, asDefault, asBackup)
+            },
+            onDeleteProfile = { id -> viewModel.deleteModelProfile(id) },
+            onSetDefault = { id -> viewModel.setDefaultModelProfile(id) },
+            onSetBackup = { id -> viewModel.setBackupModelProfile(id) },
             onTestConnection = { viewModel.testAiConnection(it) },
+            onLoadProfileConfig = { id -> viewModel.loadConfigForProfile(id) },
             onViewLogs = { viewModel.setLogDialogVisible(true) }
         )
     }

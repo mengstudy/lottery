@@ -18,6 +18,13 @@ object AiCandidateSelectionParser {
         }
         val body=content.trim().let{if(it.startsWith("```json")&&it.endsWith("```"))it.removePrefix("```json").removeSuffix("```").trim() else if(it.startsWith("```")&&it.endsWith("```"))it.removePrefix("```").removeSuffix("```").trim() else it}
         val root=runCatching{JsonParser.parseString(body).asJsonObject}.getOrNull()
+            ?: run {
+                val start = body.indexOf('{')
+                val end = body.lastIndexOf('}')
+                if (start in 0 until end) {
+                    runCatching { JsonParser.parseString(body.substring(start, end + 1)).asJsonObject }.getOrNull()
+                } else null
+            }
         val ids=runCatching{root?.getAsJsonArray("candidate_ids")}.getOrNull()
         if(root==null||ids==null||ids.size()>200) {
             reject(1,"","未返回有效的候选编号JSON")

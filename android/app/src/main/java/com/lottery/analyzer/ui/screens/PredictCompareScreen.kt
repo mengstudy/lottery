@@ -124,6 +124,8 @@ fun PredictCompareScreen(
                 lotteryType = uiState.currentType,
                 targetIssue = uiState.nextIssueTarget,
                 aiConfig = uiState.aiConfig,
+                backupModelLabel = uiState.modelRegistry.backupProfile?.alias,
+                aiFailoverNotice = uiState.aiFailoverNotice,
                 isLoading = uiState.isAiLoading,
                 aiResult = uiState.aiResult,
                 aiError = uiState.aiError,

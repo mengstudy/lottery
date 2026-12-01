@@ -84,6 +84,8 @@ fun AiLotteryWorkstationCard(
     lotteryType: LotteryType,
     targetIssue: String,
     aiConfig: AiConfig,
+    backupModelLabel: String? = null,
+    aiFailoverNotice: String? = null,
     isLoading: Boolean,
     aiResult: AiRecommendationResult?,
     aiError: String?,
@@ -173,7 +175,12 @@ fun AiLotteryWorkstationCard(
                             }
                         }
                         Text(
-                            text = "当前引擎: ${aiConfig.provider.title} (${aiConfig.modelName})",
+                            text = buildString {
+                                append("主: ${aiConfig.provider.title} (${aiConfig.modelName})")
+                                if (!backupModelLabel.isNullOrBlank()) {
+                                    append(" | 备: $backupModelLabel")
+                                }
+                            },
                             fontSize = 11.sp,
                             color = TextSecondary
                         )
@@ -492,9 +499,9 @@ fun AiLotteryWorkstationCard(
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            text = "耗时取决于模型与网络，请稍候",
+                            text = aiFailoverNotice ?: "耗时取决于模型与网络，请稍候",
                             fontSize = 11.sp,
-                            color = TextSecondary
+                            color = if (aiFailoverNotice != null) OrangePrimary else TextSecondary
                         )
                     }
                 }
@@ -554,6 +561,17 @@ fun AiLotteryWorkstationCard(
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    aiResult.failoverNote?.let { note ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(OrangeLight)
+                                .padding(horizontal = 8.dp, vertical = 5.dp)
+                        ) {
+                            Text(text = "⚠ $note", fontSize = 11.sp, color = OrangePrimary, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                     // 策略摘要
                     Row(
                         modifier = Modifier.fillMaxWidth(),

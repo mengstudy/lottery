@@ -6,7 +6,7 @@ import com.lottery.analyzer.data.model.*
 object AiPromptBuilder {
     fun build(r: AiRecommendationRequest): AiPromptContent {
         var prompt=userPrompt(r.lotteryType,r.analysis,r.targetNextIssue,r.mode,r.userSelection,r.topOtherBalls,
-            r.topOtherBlues,r.otherBets,r.otherCompleteBets,r.betCount,r.kl8PlayType,r.windowContext)
+            r.topOtherBlues,r.otherBets,r.otherCompleteBets,r.betCount,r.kl8PlayType,r.windowContext, r.selectionContext != null)
         if(r.selectionContext!=null)prompt=prompt.substringBefore("\n请在 200 字内简述推演思路")
         r.memoryContext?.let { memory ->
             prompt+="\n【逐期记忆摘要：仅截止${memory.asOfIssue}，窗口${memory.historyPeriods}期】\n"+
@@ -14,7 +14,10 @@ object AiPromptBuilder {
                 "历史请求${memory.requestedGroups}组，校验保留${memory.retainedGroups}组；这仅表示合规率。\n"+
                 memory.formalSummary+"\n策略状态=${memory.policyStatus}；配额=${memory.weights}。不得把历史命中描述为下期中奖概率。\n"
         }
-        val selection=r.selectionContext?:return AiPromptContent(system(),prompt)
+        val selection=r.selectionContext?:return AiPromptContent(
+            system() + "\n8. 请勿进行冗长的逐一验算思考，直接给出简明分析并务必完整输出【推荐第N注】与【策略总结】。",
+            prompt
+        )
         val maxOverlap = if (r.lotteryType == LotteryType.KL8) minOf(4, maxOf(1, r.kl8PlayType.pickCount - 1)) else 4
         val fusionLadderHint = if (r.mode == AiAnalysisMode.HEART_FUSION) {
             when (r.betCount) {
@@ -37,6 +40,7 @@ object AiPromptBuilder {
                 "\n【后区交叉防撞选号要求】：清醒认识他人数据为局部样本，$pairWarning$singleWarning 优先挑选后区组合差异化、兼顾防撞与大数趋势的候选编号。"
             } else ""
         } else ""
+        val reasoningHint = "\n注意：所有候选均已提前计算好指标并通过合法校验，严禁在思考中枚举或穷举多组之间的组合、逐个重算指标或核对号码重叠，请直接单轮扫描对比后快速选出。"
         prompt=prompt+"\n【本地候选：只能选编号，不能改写号码】\n"+selection.candidates.joinToString("\n") {
             "[${it.id}] ${it.reds.joinToString(" ")}"+if(it.blues.isNotEmpty())" + ${it.blues.joinToString(" ")}" else ""
         }+"\n"+selection.candidates.joinToString("\n") {
@@ -44,8 +48,10 @@ object AiPromptBuilder {
         }+"\n在符合心水等软偏好的候选之间，优先降低已选各组的号码重叠，说明多样性取舍；不把多样性说成提高中奖概率。"+
             fusionLadderHint+
             blueSelectionHint+
+            reasoningHint+
             "\n请选择${r.betCount}个不同编号，仅返回JSON：{\"candidate_ids\":[\"实际候选编号\"],\"explanation\":\"简短依据\",\"strategy_summary\":\"偏好总结\"}。数组必须使用上方真实编号。"
-        return AiPromptContent("你是候选方案比较助手。只能从给定候选中选择编号，不得生成新号码或修改候选。遵守用户硬约束；只能引用提供的统计。诊断模式也只能选择已有候选并作简短解释。只输出要求的JSON，不使用Markdown，不声称提高中奖概率。",prompt)
+        val sysMsg = "你是候选编号选择器。只能从给定候选中选择编号，不得生成新号码或修改候选。禁止长篇推理过程、禁止穷举多组组合，遵守用户硬约束并只能引用提供的统计，直接单轮扫描指标并只输出纯JSON，不使用Markdown，不声称提高中奖概率。"
+        return AiPromptContent(sysMsg, prompt)
     }
     private fun system(): String = """
                 你是帮助整理彩票开奖统计和选号偏好的分析助手。
@@ -76,7 +82,8 @@ object AiPromptBuilder {
         otherCompleteBets: List<Pair<List<Int>, List<Int>>> = emptyList(),
         betCount: Int,
         kl8PlayType: Kl8PlayType = Kl8PlayType.XUAN_TEN,
-        windowContext: AiWindowContext? = null
+        windowContext: AiWindowContext? = null,
+        isSelectionMode: Boolean = false
     ): String {
         val sb = StringBuilder()
         val maxOverlap = if (lotteryType == LotteryType.KL8) minOf(4, maxOf(1, kl8PlayType.pickCount - 1)) else 4
@@ -158,7 +165,11 @@ object AiPromptBuilder {
         sb.appendLine("\n【本次任务模式】: ${mode.title}")
         when (mode) {
             AiAnalysisMode.FULL_RECOMMEND -> {
-                sb.appendLine("请综合历史形态走势、冷温热平衡与 0~9+ 遗漏层级分布，精简分析后为下期生成 $betCount 注推荐号码。")
+                if (isSelectionMode) {
+                    sb.appendLine("请综合历史形态走势、冷温热平衡与 0~9+ 遗漏层级分布，从下方【本地候选】中挑选 $betCount 个最契合的方案编号。")
+                } else {
+                    sb.appendLine("请综合历史形态走势、冷温热平衡与 0~9+ 遗漏层级分布，精简分析后为下期生成 $betCount 注推荐号码。")
+                }
             }
             AiAnalysisMode.HEART_FUSION -> {
                 sb.appendLine("请执行【心水与他人频次融合推演】，严格遵循以下规则生成 $betCount 注方案：")
@@ -202,7 +213,11 @@ object AiPromptBuilder {
                 }
             }
             AiAnalysisMode.DIAGNOSE_SELECTION -> {
-                sb.appendLine("请对用户当前自选的心水号码进行全方位健康度诊断（分析和值、奇偶比、连号及遗漏层级结构是否合理），随后给出 $betCount 注微调优化方案。")
+                if (isSelectionMode) {
+                    sb.appendLine("请对用户当前自选的心水号码进行全方位健康度诊断，并从下方【本地候选】中挑选 $betCount 个最契合的参考方案编号。")
+                } else {
+                    sb.appendLine("请对用户当前自选的心水号码进行全方位健康度诊断（分析和值、奇偶比、连号及遗漏层级结构是否合理），随后给出 $betCount 注微调优化方案。")
+                }
             }
         }
 

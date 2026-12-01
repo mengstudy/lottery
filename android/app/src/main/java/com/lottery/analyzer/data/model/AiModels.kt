@@ -56,6 +56,12 @@ enum class AiProvider(
         defaultModel = "qwen-plus",
         note = "阿里云通义千问兼容接口"
     ),
+    TELEAI(
+        title = "中国电信星辰 (TeleAI)",
+        defaultBaseUrl = "https://api-maas.teleai.com.cn/v1",
+        defaultModel = "Xing4.1-Preview",
+        note = "天翼AI开放平台星辰大模型，兼容 OpenAI 规范"
+    ),
     OPENAI(
         title = "OpenAI 官方",
         defaultBaseUrl = "https://api.openai.com/v1",
@@ -80,6 +86,34 @@ data class AiConfig(
     val modelName: String = AiProvider.DEEPSEEK.defaultModel,
     val temperature: Float = 0.7f
 )
+
+/**
+ * 模型管理列表中的单条模型档案（不含明文 API Key）
+ */
+data class AiModelProfile(
+    val id: String,
+    val alias: String,
+    val provider: AiProvider,
+    val baseUrl: String,
+    val modelName: String,
+    val temperature: Float = 0.7f,
+    val hasApiKey: Boolean = false,
+    val updatedAtEpoch: Long = 0L
+)
+
+/**
+ * 模型管理列表整体状态（含默认主模型与备用模型指针）
+ */
+data class AiModelRegistryState(
+    val profiles: List<AiModelProfile> = emptyList(),
+    val defaultProfileId: String? = null,
+    val backupProfileId: String? = null
+) {
+    val defaultProfile: AiModelProfile?
+        get() = profiles.firstOrNull { it.id == defaultProfileId }
+    val backupProfile: AiModelProfile?
+        get() = profiles.firstOrNull { it.id == backupProfileId && it.id != defaultProfileId }
+}
 
 /**
  * AI 分析推荐模式
@@ -124,5 +158,6 @@ data class AiRecommendationResult(
     val archiveEntryIds: List<String> = emptyList(),
     val responseReceivedAtEpoch: Long? = null,
     val memoryContext: LearningContext? = null,
-    val selectionContext: CandidateSelectionContext? = null
+    val selectionContext: CandidateSelectionContext? = null,
+    val failoverNote: String? = null
 )
