@@ -21,6 +21,8 @@ object PredictionRules {
         if (type.isDigit3Type && draft.kind == PredictionKind.SINGLE && draft.digit3PlayType != null) {
             require(draft.digit3PlayType in Digit3PlayType.availableFor(type)) { "${type.title}不支持${draft.digit3PlayType.title}玩法" }
             require(draft.blueBalls.isEmpty()) { "${type.title}无蓝球" }
+            require(draft.redDanBalls.isEmpty() && draft.blueDanBalls.isEmpty()) { "${type.title}不支持胆码" }
+            require(!draft.isDltAddition) { "仅大乐透支持追加投注" }
             require(draft.digit3PlayType.matchesShape(draft.redBalls)) {
                 "单注号码形态不符合${draft.digit3PlayType.title}要求"
             }

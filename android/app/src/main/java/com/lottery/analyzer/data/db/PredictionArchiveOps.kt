@@ -110,13 +110,11 @@ object PredictionArchiveOps {
     private fun cleanupUserFinalEntries(sql: ArchiveSql, entryIds: Set<String>) {
         if (entryIds.isEmpty()) return
         for (entryId in entryIds) {
-            runCatching {
-                sql.execute("DELETE FROM archive_evaluations WHERE subject_id = ?", listOf(entryId))
-                sql.execute(
-                    "DELETE FROM recommendation_entries WHERE id = ? AND stage = 'USER_FINAL'",
-                    listOf(entryId)
-                )
-            }
+            sql.execute("DELETE FROM archive_evaluations WHERE subject_id = ?", listOf(entryId))
+            sql.execute(
+                "DELETE FROM recommendation_entries WHERE id = ? AND stage = 'USER_FINAL'",
+                listOf(entryId)
+            )
         }
     }
 

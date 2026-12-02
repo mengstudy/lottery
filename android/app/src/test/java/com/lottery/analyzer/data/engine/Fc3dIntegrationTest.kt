@@ -272,5 +272,11 @@ class Fc3dIntegrationTest {
             val pool = CandidatePoolEngine.generate(req, 12, 42L)
             assertTrue("Empty candidate pool for $play", pool.candidates.isNotEmpty())
         }
+
+        // 3D 单注即使指定了 digit3PlayType 也不允许携带胆码或大乐透追加标记
+        val invalidDan = PredictionDraft(LotteryType.FC3D, listOf(3, 7, 0), emptyList(), "test", PredictionKind.SINGLE, null, BlueSource.NONE, digit3PlayType = Digit3PlayType.DIRECT, redDanBalls = listOf(1))
+        assertTrue(runCatching { PredictionRules.validate(invalidDan) }.isFailure)
+        val invalidAdd = PredictionDraft(LotteryType.FC3D, listOf(3, 7, 0), emptyList(), "test", PredictionKind.SINGLE, null, BlueSource.NONE, digit3PlayType = Digit3PlayType.DIRECT, isDltAddition = true)
+        assertTrue(runCatching { PredictionRules.validate(invalidAdd) }.isFailure)
     }
 }

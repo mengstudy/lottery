@@ -635,8 +635,12 @@ object LotteryAnalysisEngine {
         val totalBets = comb(redTuos.size, redPickFromTuo) * comb(blueTuos.size, bluePickFromTuo)
         val totalWonBets = prizeCounts.values.sum()
         val addTag = if (type == LotteryType.DLT && prediction.isDltAddition) "[追加]" else ""
+        val prizeOrder = listOf("一等奖", "二等奖", "三等奖", "四等奖", "五等奖", "六等奖", "七等奖", "福运奖")
+        val orderedPrizes = prizeCounts.entries.sortedBy { entry ->
+            prizeOrder.indexOf(entry.key).let { if (it >= 0) it else Int.MAX_VALUE }
+        }
         val summary = if (totalWonBets > 0L) {
-            val detail = prizeCounts.entries.joinToString("、") { "${it.key}×${it.value}注" }
+            val detail = orderedPrizes.joinToString("、") { "${it.key}×${it.value}注" }
             "🎉 ${prediction.kind.title}$addTag 共${totalBets}注，中${totalWonBets}注 ($detail)"
         } else {
             "${prediction.kind.title}$addTag 共${totalBets}注未中奖（命中 ${hitReds.size}+${hitBlues.size}）"

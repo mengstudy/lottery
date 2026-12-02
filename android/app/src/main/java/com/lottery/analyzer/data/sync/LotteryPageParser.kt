@@ -68,7 +68,7 @@ object LotteryPageParser {
         val hasFuyunPrize = if (type == LotteryType.SSQ) {
             val fyjCount = item.get("fyjCount")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
             val fyjMoney = item.get("fyjMoney")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
-            fyjCount.isNotEmpty() || fyjMoney.isNotEmpty()
+            (fyjCount.toDoubleOrNull() ?: 0.0) > 0.0 || (fyjMoney.toDoubleOrNull() ?: 0.0) > 0.0
         } else false
         return LotteryRecord(issue, date, if (type.keepRedOrder) reds else reds.sorted(), blues.sorted(), hasFuyunPrize = hasFuyunPrize)
     }

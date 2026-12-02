@@ -55,14 +55,23 @@ fun PendingPredictionDialog(
                     }
                     if (draft.kind == PredictionKind.REFERENCE) Text("参考池只比对命中，不作为单注判断中奖。")
                     if (draft.kind == PredictionKind.COMPOUND || draft.kind == PredictionKind.DAN_TUO) {
-                        val bets = PredictionRules.countBets(draft.lotteryType, draft.redDanBalls, draft.redBalls, draft.blueDanBalls, draft.blueBalls)
-                        val unitCost = if (draft.isDltAddition) 3L else 2L
-                        val costText = if (bets > 0) "共 $bets 注（${bets * unitCost} 元），" else ""
-                        Text("${costText}将按官方规则展开单注核验中奖。")
+                        if (draft.lotteryType == com.lottery.analyzer.data.model.LotteryType.SSQ ||
+                            draft.lotteryType == com.lottery.analyzer.data.model.LotteryType.DLT
+                        ) {
+                            val bets = PredictionRules.countBets(draft.lotteryType, draft.redDanBalls, draft.redBalls, draft.blueDanBalls, draft.blueBalls)
+                            val unitCost = if (draft.isDltAddition) 3L else 2L
+                            val costText = if (bets > 0) "共 $bets 注（${bets * unitCost} 元），" else ""
+                            Text("${costText}将按官方规则展开单注核验中奖。")
+                        } else {
+                            Text("复式池只比对命中，不按单注展开判奖。")
+                        }
                     }
                 }
                 if (editableBlues) OutlinedTextField(value = blues, onValueChange = { blues = it; acknowledged = false; onEdited() },
-                    label = { Text("蓝球，可修改；多个号码用空格分隔") }, enabled = !state.isSavingPrediction, singleLine = true)
+                    label = {
+                        val hasBlueDan = drafts[0].blueDanBalls.isNotEmpty()
+                        Text(if (hasBlueDan) "蓝球拖码，可修改；多个号码用空格分隔" else "蓝球，可修改；多个号码用空格分隔")
+                    }, enabled = !state.isSavingPrediction, singleLine = true)
                 Row {
                     Checkbox(checked = acknowledged, onCheckedChange = { acknowledged = it }, enabled = !state.isSavingPrediction)
                     Text("已核对官方期号和完整号码，包括机选补全的蓝球", modifier = Modifier.padding(top = 10.dp))

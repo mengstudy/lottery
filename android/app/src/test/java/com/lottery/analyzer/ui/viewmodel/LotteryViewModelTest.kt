@@ -291,8 +291,33 @@ class LotteryViewModelTest {
         assertTrue(msg.contains("快乐8+1"))
     }
 
+    @Test fun syncAllTypesLatestDataReportsSettlementFailureInSummary()=runTest {
+        val repo = FakeRepository().apply {
+            syncHandler = { type ->
+                when (type) {
+                    LotteryType.SSQ -> Result.success(SyncReport(2))
+                    LotteryType.KL8 -> Result.success(SyncReport(1))
+                    else -> Result.success(SyncReport(0))
+                }
+            }
+        }
+        val archive = FakeArchiveStore().apply {
+            settleHandler = { type ->
+                if (type == LotteryType.KL8) error("db locked")
+                SettlementResult()
+            }
+        }
+        val vm = model(repo = repo, archive = archive); advanceUntilIdle()
+        vm.syncAllTypesLatestData(); advanceUntilIdle()
+
+        val msg = vm.uiState.value.syncMessage.orEmpty()
+        assertTrue(msg.contains("双色球+2"))
+        assertTrue(msg.contains("快乐8+1(结算失败)"))
+    }
+
     private class FakeArchiveStore:MemoryArchiveStore {
-        override fun settle(type:LotteryType,check:()->Unit)=SettlementResult()
+        var settleHandler: (LotteryType) -> SettlementResult = { SettlementResult() }
+        override fun settle(type:LotteryType,check:()->Unit)=settleHandler(type)
         override fun performance(type:LotteryType,periods:Int,cutoffIssue:String?)=PerformanceReport()
         override fun learning(request:AiRecommendationRequest,options:AiMemoryOptions)=LearningContext(request.analysis.issue,options.historyPeriods,0,0,0,0,0,"",emptyMap(),"","INSUFFICIENT_DATA","","")
         val collections=mutableListOf<CollectionSnapshot>()

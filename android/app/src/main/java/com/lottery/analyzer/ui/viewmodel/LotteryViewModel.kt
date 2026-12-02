@@ -774,11 +774,30 @@ class LotteryViewModel @JvmOverloads constructor(
                 val allTypes = LotteryType.values()
                 val summaryParts = mutableListOf<String>()
                 for (targetType in allTypes) {
+                    ensureActive()
                     val result = repository.syncLatestData(targetType)
+                    val settleError = if (result.isSuccess) {
+                        withContext(ioDispatcher) {
+                            val context = coroutineContext
+                            try {
+                                archiveStore.settle(targetType) { context.ensureActive() }
+                                null
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                AppLogger.w("LotteryViewModel", "全彩种同步后结算失败: ${targetType.title}", e)
+                                e
+                            }
+                        }
+                    } else null
                     val part = result.fold(
                         onSuccess = { report ->
-                            val invalidNote = if (report.invalidCount > 0) "(${report.invalidCount}条异常)" else ""
-                            "${targetType.title}+${report.updatedCount}$invalidNote"
+                            val notes = buildList {
+                                if (report.invalidCount > 0) add("${report.invalidCount}条异常")
+                                if (settleError != null) add("结算失败")
+                            }
+                            val suffix = if (notes.isNotEmpty()) "(${notes.joinToString(",")})" else ""
+                            "${targetType.title}+${report.updatedCount}$suffix"
                         },
                         onFailure = { "${targetType.title}失败" }
                     )

@@ -50,19 +50,21 @@ class SsqDltPlayTypesTest {
         assertTrue(openResult.isWon)
         assertTrue(openResult.resultSummary.contains("福运奖"))
 
-        // 校验 API JSON 的 fyjCount / fyjMoney 解析规律
+        // 校验 API JSON 的 fyjCount / fyjMoney 解析规律（含 "0" / "-" 防误判边界）
         val json = """
             {
               "result": [
                 {"code":"2026024","date":"2026-03-05(四)","red":"01,02,13,21,23,29","blue":"14","fyjCount":"7168466","fyjMoney":"5"},
-                {"code":"2026138","date":"2026-12-01(二)","red":"02,14,19,21,24,27","blue":"10","fyjCount":"","fyjMoney":""}
+                {"code":"2026138","date":"2026-12-01(二)","red":"02,14,19,21,24,27","blue":"10","fyjCount":"","fyjMoney":""},
+                {"code":"2026139","date":"2026-12-03(四)","red":"03,11,16,22,25,31","blue":"08","fyjCount":"0","fyjMoney":"-"}
               ]
             }
         """.trimIndent()
         val parsed = LotteryPageParser.parse(LotteryType.SSQ, json)
-        assertEquals(2, parsed.records.size)
+        assertEquals(3, parsed.records.size)
         assertTrue(parsed.records[0].hasFuyunPrize)
         assertFalse(parsed.records[1].hasFuyunPrize)
+        assertFalse(parsed.records[2].hasFuyunPrize)
     }
 
     @Test
@@ -89,6 +91,11 @@ class SsqDltPlayTypesTest {
         assertTrue(result.resultSummary.contains("二等奖×1注"))
         assertTrue(result.resultSummary.contains("三等奖×6注"))
         assertTrue(result.resultSummary.contains("四等奖×6注"))
+        val p1 = result.resultSummary.indexOf("一等奖×1注")
+        val p2 = result.resultSummary.indexOf("二等奖×1注")
+        val p3 = result.resultSummary.indexOf("三等奖×6注")
+        val p4 = result.resultSummary.indexOf("四等奖×6注")
+        assertTrue(p1 in 0 until p2 && p2 < p3 && p3 < p4)
     }
 
     @Test
