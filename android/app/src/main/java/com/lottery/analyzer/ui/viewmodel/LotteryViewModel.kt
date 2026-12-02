@@ -596,6 +596,16 @@ class LotteryViewModel @JvmOverloads constructor(
         try { PredictionRules.validate(draft) }
         catch (e: Exception) { feedback(e.message ?: "号码无效"); return }
         if (_uiState.value.isSavingPrediction) return
+        val alreadyQueued = _uiState.value.pendingPredictions.any {
+            it.lotteryType == draft.lotteryType &&
+                it.redBalls == draft.redBalls &&
+                it.blueBalls == draft.blueBalls &&
+                it.kl8PlayType == draft.kl8PlayType
+        }
+        if (alreadyQueued) {
+            feedback("该组号码已在待保存列表中")
+            return
+        }
         _uiState.value = _uiState.value.copy(
             pendingPredictions = _uiState.value.pendingPredictions + draft,
             pendingTargetIssue = targetIssue.ifBlank { _uiState.value.nextIssueTarget }, predictionSaveError = null, pendingEditedAtEpoch = null
@@ -634,6 +644,11 @@ class LotteryViewModel @JvmOverloads constructor(
                     createdAtEpoch = time.toEpochMilli(), archiveParentEntryId = original.archiveParentEntryId,
                     collectionSnapshot = if (original.archiveParentEntryId == null) collectionSnapshot(_uiState.value, targetIssue.trim()) else null,
                     archiveEditedAtEpoch = _uiState.value.pendingEditedAtEpoch)
+            }.also { list ->
+                val distinctCount = list.map {
+                    listOf(it.lotteryType.name, it.targetIssue, it.redBalls.sorted(), it.blueBalls.sorted(), it.kl8PlayType?.name)
+                }.toSet().size
+                require(distinctCount == list.size) { "待保存方案中存在重复的号码组合" }
             }
         } catch (e: Exception) {
             _uiState.value = _uiState.value.copy(predictionSaveError = e.message ?: "方案无效")
@@ -664,7 +679,12 @@ class LotteryViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             try {
                 check(repository.deletePrediction(id)) { "记录不存在或已被删除" }
-                if (_uiState.value.currentType == type) { loadPredictions(); feedback("已删除预测记录") }
+                if (_uiState.value.currentType == type) {
+                    loadPredictions()
+                    refreshMemoryArchive()
+                    loadDashboardReview(type, _uiState.value.currentIssue)
+                    feedback("已删除预测记录")
+                }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { if (_uiState.value.currentType == type) feedback("删除失败：${e.message}") }
         }
@@ -675,7 +695,12 @@ class LotteryViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             try {
                 check(repository.clearPredictions(type)) { "清空失败" }
-                if (_uiState.value.currentType == type) { loadPredictions(0); feedback("已清空预测记录") }
+                if (_uiState.value.currentType == type) {
+                    loadPredictions(0)
+                    refreshMemoryArchive()
+                    loadDashboardReview(type, _uiState.value.currentIssue)
+                    feedback("已清空预测记录")
+                }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { if (_uiState.value.currentType == type) feedback("清空失败：${e.message}") }
         }
@@ -699,6 +724,73 @@ class LotteryViewModel @JvmOverloads constructor(
     fun syncLatestData() = launchSync(fullHistory = false)
 
     fun syncAllHistoryData() = launchSync(fullHistory = true)
+
+    /**
+     * 一键更新所有彩种最新开奖数据（最近 30 期）
+     */
+    fun syncAllTypesLatestData() {
+        val generation = ++syncGeneration
+        syncJob?.cancel()
+        syncJob = viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                isSyncing = true,
+                isSyncingAll = false,
+                syncAllProgress = null,
+                syncMessage = null
+            )
+            try {
+                val allTypes = LotteryType.values()
+                val summaryParts = mutableListOf<String>()
+                for (targetType in allTypes) {
+                    val result = repository.syncLatestData(targetType)
+                    val part = result.fold(
+                        onSuccess = { report ->
+                            val invalidNote = if (report.invalidCount > 0) "(${report.invalidCount}条异常)" else ""
+                            "${targetType.title}+${report.updatedCount}$invalidNote"
+                        },
+                        onFailure = { "${targetType.title}失败" }
+                    )
+                    summaryParts.add(part)
+                }
+
+                if (generation != syncGeneration) return@launch
+                val activeType = _uiState.value.currentType
+                val records = repository.getRecordsDesc(activeType)
+                val first = records.firstOrNull()
+                val analysis = first?.let { repository.getAnalysisForIssue(activeType, it.issue) }
+
+                _uiState.value = _uiState.value.copy(
+                    recordsDesc = records,
+                    currentIssue = first?.issue.orEmpty(),
+                    analysis = analysis,
+                    nextIssueTarget = NextIssuePolicy.suggest(first),
+                    syncMessage = "全彩种同步完成：${summaryParts.joinToString("，")}",
+                    syncMessageId = ++messageGeneration
+                )
+                recalcHeartDistributions()
+                loadPredictions()
+                refreshMemoryArchive()
+                loadDashboardReview(activeType, first?.issue.orEmpty())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (generation == syncGeneration) {
+                    _uiState.value = _uiState.value.copy(
+                        syncMessage = "全彩种同步失败：${e.message ?: "数据读取异常"}",
+                        syncMessageId = ++messageGeneration
+                    )
+                }
+            } finally {
+                if (generation == syncGeneration) {
+                    _uiState.value = _uiState.value.copy(
+                        isSyncing = false,
+                        isSyncingAll = false,
+                        syncAllProgress = null
+                    )
+                }
+            }
+        }
+    }
 
     private fun launchSync(fullHistory: Boolean) {
         val type = _uiState.value.currentType

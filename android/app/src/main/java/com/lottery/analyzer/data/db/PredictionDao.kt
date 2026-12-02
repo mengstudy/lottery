@@ -22,32 +22,38 @@ class PredictionDao(private val context: Context) {
      */
     fun insert(record: PredictionRecord): Long {
         PredictionRules.validate(record)
+        val normalized = record.copy(
+            redBalls = record.redBalls.sorted(),
+            blueBalls = record.blueBalls.sorted()
+        )
         val db = getDb()
         return AndroidArchiveSql(db).transaction {
-        val archive = AndroidMemoryArchiveStore(context).forDatabase(db)
-        val entryId = archive.confirm(record)
-        val cv = ContentValues().apply {
-            put("lottery_type", record.lotteryType.name)
-            put("target_issue", record.targetIssue)
-            put("red_balls", record.redBalls.joinToString(","))
-            put("blue_balls", record.blueBalls.joinToString(","))
-            put("strategy", record.strategy)
-            put("created_at", record.createdAt)
-            put("note", record.note)
-            put("prediction_kind", record.kind.name)
-            put("kl8_play_type", record.kl8PlayType?.name)
-            put("blue_source", record.blueSource.name)
-            put("created_at_epoch", record.createdAtEpoch)
-            put("archive_entry_id", entryId)
-        }
-        val id = db.insertOrThrow("user_predictions", null, cv)
-        db.execSQL("UPDATE recommendation_entries SET prediction_id=? WHERE id=?", arrayOf(id, entryId))
-        id
+            val sql = AndroidArchiveSql(db)
+            PredictionArchiveOps.assertNoDuplicate(sql, normalized)
+            val archive = AndroidMemoryArchiveStore(context).forDatabase(db)
+            val entryId = archive.confirm(normalized)
+            val cv = ContentValues().apply {
+                put("lottery_type", normalized.lotteryType.name)
+                put("target_issue", normalized.targetIssue)
+                put("red_balls", normalized.redBalls.joinToString(","))
+                put("blue_balls", normalized.blueBalls.joinToString(","))
+                put("strategy", normalized.strategy)
+                put("created_at", normalized.createdAt)
+                put("note", normalized.note)
+                put("prediction_kind", normalized.kind.name)
+                put("kl8_play_type", normalized.kl8PlayType?.name)
+                put("blue_source", normalized.blueSource.name)
+                put("created_at_epoch", normalized.createdAtEpoch)
+                put("archive_entry_id", entryId)
+            }
+            val id = db.insertOrThrow("user_predictions", null, cv)
+            db.execSQL("UPDATE recommendation_entries SET prediction_id=? WHERE id=?", arrayOf(id, entryId))
+            id
         }
     }
 
     /**
-     * 删除指定单条记录
+     * 批量插入预测选号记录（全量事务）
      */
     fun insertAll(records: List<PredictionRecord>): Int {
         require(records.isNotEmpty()) { "没有待保存方案" }
@@ -61,17 +67,19 @@ class PredictionDao(private val context: Context) {
     }
 
     fun delete(id: Long): Boolean {
-        return getDb().delete("user_predictions", "id = ?", arrayOf(id.toString())) > 0
+        val sql = AndroidArchiveSql(getDb())
+        return sql.transaction {
+            PredictionArchiveOps.deletePrediction(sql, id)
+        }
     }
 
     /**
      * 清空指定彩种的所有记录，若 type 为 null 则清空全部
      */
     fun clear(type: LotteryType? = null): Boolean {
-        return if (type != null) {
-            getDb().delete("user_predictions", "lottery_type = ?", arrayOf(type.name)) >= 0
-        } else {
-            getDb().delete("user_predictions", null, null) >= 0
+        val sql = AndroidArchiveSql(getDb())
+        return sql.transaction {
+            PredictionArchiveOps.clearPredictions(sql, type)
         }
     }
 

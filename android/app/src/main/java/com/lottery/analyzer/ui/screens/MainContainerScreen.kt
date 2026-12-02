@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Surface
 import androidx.compose.material.icons.filled.Terminal
@@ -225,6 +226,16 @@ fun MainContainerScreen(viewModel: LotteryViewModel) {
                                 },
                                 leadingIcon = {
                                     Icon(Icons.Default.CloudSync, contentDescription = null, tint = RedPrimary)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("🔄 一键更新所有彩种最新数据") },
+                                onClick = {
+                                    showSyncMenu = false
+                                    viewModel.syncAllTypesLatestData()
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.DoneAll, contentDescription = null, tint = OrangePrimary)
                                 }
                             )
                             DropdownMenuItem(

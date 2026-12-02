@@ -269,6 +269,28 @@ class LotteryViewModelTest {
         assertEquals(listOf("first","second"),written);assertEquals("second",vm.uiState.value.aiConfig.modelName)
     }
 
+    @Test fun syncAllTypesLatestDataUpdatesAllTypesAndContinuesOnSingleFailure()=runTest {
+        val repo = FakeRepository().apply {
+            syncHandler = { type ->
+                when (type) {
+                    LotteryType.SSQ -> Result.success(SyncReport(2))
+                    LotteryType.DLT -> Result.failure(IllegalStateException("timeout"))
+                    LotteryType.KL8 -> Result.success(SyncReport(1))
+                    else -> Result.success(SyncReport(0))
+                }
+            }
+        }
+        val vm = model(repo = repo); advanceUntilIdle()
+        vm.syncAllTypesLatestData(); advanceUntilIdle()
+
+        assertEquals(LotteryType.values().toList(), repo.syncedLatestTypes)
+        assertFalse(vm.uiState.value.isSyncing)
+        val msg = vm.uiState.value.syncMessage.orEmpty()
+        assertTrue(msg.contains("双色球+2"))
+        assertTrue(msg.contains("大乐透失败"))
+        assertTrue(msg.contains("快乐8+1"))
+    }
+
     private class FakeArchiveStore:MemoryArchiveStore {
         override fun settle(type:LotteryType,check:()->Unit)=SettlementResult()
         override fun performance(type:LotteryType,periods:Int,cutoffIssue:String?)=PerformanceReport()
@@ -292,11 +314,13 @@ class LotteryViewModelTest {
     private class FakeRepository:LotteryRepositoryContract {
         var failTrend=false;var failSave=false
         var progress:(suspend(Int,Int)->Unit)?=null;var syncGate:CompletableDeferred<Unit>?=null
+        val syncedLatestTypes = mutableListOf<LotteryType>()
+        var syncHandler: (LotteryType) -> Result<SyncReport> = { Result.success(SyncReport(0)) }
         val saved=mutableListOf<PredictionRecord>()
         override suspend fun getRecordsDesc(type:LotteryType)=listOf(LotteryRecord("2026123",LocalDate.now().toString(),(1..type.redCount).toList(),(1..type.blueCount).toList()))
         override suspend fun getAnalysisForIssue(type:LotteryType,issue:String)=LotteryAnalysisEngine.analyze(getRecordsDesc(type).single(),null,type)
         override suspend fun getNumberTrend(type:LotteryType,number:Int,isBlue:Boolean,limit:Int)=emptyList<Pair<String,Int>>()
-        override suspend fun syncLatestData(type:LotteryType)=Result.success(SyncReport(0))
+        override suspend fun syncLatestData(type:LotteryType): Result<SyncReport> { syncedLatestTypes += type; return syncHandler(type) }
         override suspend fun syncAllHistoryData(type:LotteryType,onProgress:(suspend(Int,Int)->Unit)?):Result<SyncReport> {progress=onProgress;syncGate?.await();return Result.success(SyncReport(0))}
         override suspend fun savePredictions(records:List<PredictionRecord>):Int {if(failSave)error("disk failure");saved.addAll(records);return records.size}
         override suspend fun deletePrediction(id:Long)=false
