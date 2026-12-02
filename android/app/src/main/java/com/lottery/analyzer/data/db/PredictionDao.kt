@@ -25,7 +25,9 @@ class PredictionDao(private val context: Context) {
         val keepOrder = record.lotteryType.keepRedOrder && record.digit3PlayType?.isOrderInsensitive != true
         val normalized = record.copy(
             redBalls = if (keepOrder) record.redBalls else record.redBalls.sorted(),
-            blueBalls = record.blueBalls.sorted()
+            blueBalls = record.blueBalls.sorted(),
+            redDanBalls = record.redDanBalls.sorted(),
+            blueDanBalls = record.blueDanBalls.sorted()
         )
         val db = getDb()
         return AndroidArchiveSql(db).transaction {
@@ -47,6 +49,9 @@ class PredictionDao(private val context: Context) {
                 put("created_at_epoch", normalized.createdAtEpoch)
                 put("archive_entry_id", entryId)
                 put("digit3_play_type", normalized.digit3PlayType?.name)
+                put("red_dan_balls", normalized.redDanBalls.joinToString(","))
+                put("blue_dan_balls", normalized.blueDanBalls.joinToString(","))
+                put("is_dlt_addition", if (normalized.isDltAddition) 1 else 0)
             }
             val id = db.insertOrThrow("user_predictions", null, cv)
             db.execSQL("UPDATE recommendation_entries SET prediction_id=? WHERE id=?", arrayOf(id, entryId))
@@ -181,6 +186,15 @@ class PredictionDao(private val context: Context) {
         val digit3Play = cursor.getColumnIndex("digit3_play_type").takeIf { it >= 0 }?.let { idx ->
             cursor.getString(idx)?.let { runCatching { Digit3PlayType.valueOf(it) }.getOrNull() }
         }
+        val redDanBalls = cursor.getColumnIndex("red_dan_balls").takeIf { it >= 0 }?.let { idx ->
+            cursor.getString(idx)?.takeIf { it.isNotBlank() }?.split(",")?.map { it.trim().toInt() }
+        }.orEmpty()
+        val blueDanBalls = cursor.getColumnIndex("blue_dan_balls").takeIf { it >= 0 }?.let { idx ->
+            cursor.getString(idx)?.takeIf { it.isNotBlank() }?.split(",")?.map { it.trim().toInt() }
+        }.orEmpty()
+        val isDltAddition = cursor.getColumnIndex("is_dlt_addition").takeIf { it >= 0 }?.let { idx ->
+            cursor.getInt(idx) == 1
+        } ?: false
         val validReds = if (digit3Play != null && lotteryType.isDigit3Type) {
             digit3Play.matchesShape(redBalls)
         } else {
@@ -202,7 +216,10 @@ class PredictionDao(private val context: Context) {
             blueSource = BlueSource.valueOf(cursor.getString(cursor.getColumnIndexOrThrow("blue_source"))),
             createdAtEpoch = cursor.getLong(cursor.getColumnIndexOrThrow("created_at_epoch")),
             archiveEntryId = cursor.getString(cursor.getColumnIndexOrThrow("archive_entry_id")),
-            digit3PlayType = digit3Play
+            digit3PlayType = digit3Play,
+            redDanBalls = redDanBalls,
+            blueDanBalls = blueDanBalls,
+            isDltAddition = isDltAddition
         )
     }
 }

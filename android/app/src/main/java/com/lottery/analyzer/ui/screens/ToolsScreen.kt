@@ -337,6 +337,14 @@ fun ToolsScreen(
             )
             Spacer(modifier = Modifier.height(14.dp))
 
+            if (uiState.currentType == LotteryType.SSQ || uiState.currentType == LotteryType.DLT) {
+                com.lottery.analyzer.ui.components.SsqDltPlayCard(
+                    lotteryType = uiState.currentType,
+                    viewModel = viewModel
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+
             // 3. 🤖 AI 大模型智能推演工作台
             AiLotteryWorkstationCard(
                 lotteryType = uiState.currentType,

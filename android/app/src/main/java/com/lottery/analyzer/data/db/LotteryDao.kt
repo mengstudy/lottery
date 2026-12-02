@@ -129,6 +129,7 @@ class LotteryDao(private val context: Context) {
                         put("red_${i + 1}", record.redBalls.getOrElse(i) { 0 })
                     }
                     put("blue", record.blueBalls.firstOrNull() ?: 0)
+                    put("has_fuyun_prize", if (record.hasFuyunPrize) 1 else 0)
                 }
                 LotteryType.DLT -> {
                     for (i in 0 until 5) {
@@ -160,6 +161,9 @@ class LotteryDao(private val context: Context) {
         val issue = cursor.getString(cursor.getColumnIndexOrThrow("issue"))
         val drawDate = cursor.getString(cursor.getColumnIndexOrThrow("draw_date"))
         val region = cursor.getColumnIndex("region").takeIf { it >= 0 }?.let { cursor.getString(it) } ?: ""
+        val hasFuyunPrize = cursor.getColumnIndex("has_fuyun_prize")
+            .takeIf { it >= 0 }
+            ?.let { cursor.getInt(it) == 1 } ?: false
         val redBalls = mutableListOf<Int>()
         val blueBalls = mutableListOf<Int>()
 
@@ -199,7 +203,8 @@ class LotteryDao(private val context: Context) {
             drawDate = drawDate,
             redBalls = if (type.keepRedOrder) redBalls else redBalls.sorted(),
             blueBalls = blueBalls.sorted(),
-            region = region
+            region = region,
+            hasFuyunPrize = hasFuyunPrize
         )
     }
 }

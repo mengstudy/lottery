@@ -303,9 +303,10 @@ private fun SinglePredictionItem(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 val playBadge = record.kl8PlayType?.title ?: record.digit3PlayType?.title
+                val addBadge = if (record.isDltAddition) "[追加] " else ""
                 val playPrefix = if (playBadge != null) "[$playBadge] " else ""
                 Text(
-                    text = "${record.kind.title} · $playPrefix${record.strategy}",
+                    text = "${record.kind.title} · $addBadge$playPrefix${record.strategy}",
                     fontSize = 10.sp,
                     color = BluePrimary,
                     maxLines = 1,
@@ -369,6 +370,27 @@ private fun SinglePredictionItem(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                record.redDanBalls.forEach { ball ->
+                    val isHit = isDrawn && ball >= 0 && ball in hitRedSet
+                    LotteryBall(
+                        number = ball,
+                        style = BallStyle.RED,
+                        size = 24.dp,
+                        fontSize = 11,
+                        isHeartSelected = isHit,
+                        badgeText = if (isHit) "✓" else "胆",
+                        badgeBgColor = if (isHit) Color(0xFF16A34A) else Color(0xFFD97706)
+                    )
+                }
+                if (record.redDanBalls.isNotEmpty() && record.redBalls.isNotEmpty()) {
+                    Text(
+                        text = "拖",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF64748B),
+                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp)
+                    )
+                }
                 record.redBalls.forEach { ball ->
                     val isHit = isDrawn && ball >= 0 && ball in hitRedSet
                     LotteryBall(
@@ -382,7 +404,7 @@ private fun SinglePredictionItem(
                     )
                 }
 
-            if (record.blueBalls.isNotEmpty()) {
+            if (record.blueDanBalls.isNotEmpty() || record.blueBalls.isNotEmpty()) {
                 Text(
                     text = "+",
                     fontSize = 13.sp,
@@ -390,6 +412,27 @@ private fun SinglePredictionItem(
                     color = Color(0xFF94A3B8),
                     modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
                 )
+                record.blueDanBalls.forEach { blue ->
+                    val isHit = isDrawn && blue in hitBlueSet
+                    LotteryBall(
+                        number = blue,
+                        style = BallStyle.BLUE,
+                        size = 24.dp,
+                        fontSize = 11,
+                        isHeartSelected = isHit,
+                        badgeText = if (isHit) "✓" else "胆",
+                        badgeBgColor = if (isHit) Color(0xFF16A34A) else Color(0xFFD97706)
+                    )
+                }
+                if (record.blueDanBalls.isNotEmpty() && record.blueBalls.isNotEmpty()) {
+                    Text(
+                        text = "拖",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF64748B),
+                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp)
+                    )
+                }
                 record.blueBalls.forEach { blue ->
                     val isHit = isDrawn && blue in hitBlueSet
                     LotteryBall(

@@ -177,8 +177,8 @@ class ArchiveReviewStoreTest {
             val firstReview = store.issueReview(LotteryType.SSQ, "2026002")
             assertEquals(1, firstReview.collectedItems.size)
             assertEquals(1, firstReview.userFinalItems.size)
-            // 复式池即使命中全部红蓝球也绝不按单注判奖
-            assertFalse(firstReview.collectedItems[0].isWon)
+            // 复式池按官方规则展开单注算奖
+            assertTrue(firstReview.collectedItems[0].isWon)
             assertEquals(6, firstReview.collectedItems[0].redHits)
             assertTrue(firstReview.userFinalItems[0].isWon)
             val firstRevision = firstReview.drawRevision

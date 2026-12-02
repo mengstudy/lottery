@@ -57,9 +57,14 @@ class DatabaseManager:
                     red_6 INTEGER NOT NULL,
                     blue INTEGER NOT NULL,
                     draw_date DATE NOT NULL,
-                    region TEXT
+                    region TEXT,
+                    has_fuyun_prize INTEGER DEFAULT 0
                 )
             ''')
+            cursor.execute("PRAGMA table_info(lottery_results)")
+            cols = {row[1] for row in cursor.fetchall()}
+            if 'has_fuyun_prize' not in cols:
+                cursor.execute("ALTER TABLE lottery_results ADD COLUMN has_fuyun_prize INTEGER DEFAULT 0")
             
             # 创建遗漏值统计表（用于缓存每期的遗漏值）
             cursor.execute('''
@@ -136,8 +141,8 @@ class DatabaseManager:
             # 使用 INSERT OR REPLACE 实现：如果期号已存在则替换整条记录
             cursor.execute('''
                 INSERT OR REPLACE INTO lottery_results 
-                (issue, red_1, red_2, red_3, red_4, red_5, red_6, blue, draw_date, region)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (issue, red_1, red_2, red_3, red_4, red_5, red_6, blue, draw_date, region, has_fuyun_prize)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
                 result_data['issue'],
                 result_data['red_balls'][0],
@@ -148,7 +153,8 @@ class DatabaseManager:
                 result_data['red_balls'][5],
                 result_data['blue_ball'],
                 result_data['draw_date'],
-                result_data.get('region', '')  # 中奖地区，可选字段
+                result_data.get('region', ''),  # 中奖地区，可选字段
+                int(bool(result_data.get('has_fuyun_prize', 0)))
             ))
             
             conn.commit()

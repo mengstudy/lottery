@@ -203,7 +203,8 @@ data class LotteryRecord(
     val drawDate: String,
     val redBalls: List<Int>,
     val blueBalls: List<Int> = emptyList(),
-    val region: String = ""
+    val region: String = "",
+    val hasFuyunPrize: Boolean = false
 )
 
 /**
@@ -283,7 +284,7 @@ data class HeartBallLevelDistribution(
  * 用户保存的预测与选号策略记录实体
  */
 enum class PredictionKind(val title: String) {
-    SINGLE("单注"), COMPOUND("复式池"), REFERENCE("参考池"), LEGACY_UNCONFIRMED("旧记录·类型待确认")
+    SINGLE("单注"), COMPOUND("复式池"), DAN_TUO("胆拖"), REFERENCE("参考池"), LEGACY_UNCONFIRMED("旧记录·类型待确认")
 }
 
 enum class BlueSource(val title: String) {
@@ -299,7 +300,10 @@ data class PredictionDraft(
     val kl8PlayType: Kl8PlayType?,
     val blueSource: BlueSource,
     val archiveParentEntryId: String? = null,
-    val digit3PlayType: Digit3PlayType? = null
+    val digit3PlayType: Digit3PlayType? = null,
+    val redDanBalls: List<Int> = emptyList(),
+    val blueDanBalls: List<Int> = emptyList(),
+    val isDltAddition: Boolean = false
 )
 
 data class PredictionRecord(
@@ -319,7 +323,10 @@ data class PredictionRecord(
     val archiveParentEntryId: String? = null,
     val collectionSnapshot: CollectionSnapshot? = null,
     val archiveEditedAtEpoch: Long? = null,
-    val digit3PlayType: Digit3PlayType? = null
+    val digit3PlayType: Digit3PlayType? = null,
+    val redDanBalls: List<Int> = emptyList(),
+    val blueDanBalls: List<Int> = emptyList(),
+    val isDltAddition: Boolean = false
 )
 
 /**

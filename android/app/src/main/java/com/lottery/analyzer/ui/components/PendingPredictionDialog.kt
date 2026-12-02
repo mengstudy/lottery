@@ -9,6 +9,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lottery.analyzer.data.model.PredictionKind
+import com.lottery.analyzer.data.model.PredictionRules
 import com.lottery.analyzer.ui.viewmodel.LotteryUiState
 
 @Composable
@@ -37,12 +38,28 @@ fun PendingPredictionDialog(
                 drafts.forEachIndexed { index, draft ->
                     val playTag = draft.kl8PlayType?.let { " · ${it.title}" }
                         ?: draft.digit3PlayType?.let { " · ${it.title}" }.orEmpty()
-                    Text("${index + 1}. ${draft.kind.title}$playTag")
+                    val addTag = if (draft.isDltAddition) " · 追加" else ""
+                    Text("${index + 1}. ${draft.kind.title}$playTag$addTag")
                     val formattedReds = draft.digit3PlayType?.formatBalls(draft.redBalls) ?: draft.redBalls.joinToString(" ")
-                    Text("红球：$formattedReds")
-                    if (draft.blueBalls.isNotEmpty()) Text("蓝球：${draft.blueBalls.joinToString(" ")}（${draft.blueSource.title}）")
+                    if (draft.redDanBalls.isNotEmpty()) {
+                        Text("红胆：${draft.redDanBalls.joinToString(" ")}")
+                        Text("红拖：$formattedReds")
+                    } else {
+                        Text("红球：$formattedReds")
+                    }
+                    if (draft.blueDanBalls.isNotEmpty()) {
+                        Text("蓝胆：${draft.blueDanBalls.joinToString(" ")}")
+                        Text("蓝拖：${draft.blueBalls.joinToString(" ")}（${draft.blueSource.title}）")
+                    } else if (draft.blueBalls.isNotEmpty()) {
+                        Text("蓝球：${draft.blueBalls.joinToString(" ")}（${draft.blueSource.title}）")
+                    }
                     if (draft.kind == PredictionKind.REFERENCE) Text("参考池只比对命中，不作为单注判断中奖。")
-                    if (draft.kind == PredictionKind.COMPOUND) Text("复式池需展开为单注核验，此处仅记录命中。")
+                    if (draft.kind == PredictionKind.COMPOUND || draft.kind == PredictionKind.DAN_TUO) {
+                        val bets = PredictionRules.countBets(draft.lotteryType, draft.redDanBalls, draft.redBalls, draft.blueDanBalls, draft.blueBalls)
+                        val unitCost = if (draft.isDltAddition) 3L else 2L
+                        val costText = if (bets > 0) "共 $bets 注（${bets * unitCost} 元），" else ""
+                        Text("${costText}将按官方规则展开单注核验中奖。")
+                    }
                 }
                 if (editableBlues) OutlinedTextField(value = blues, onValueChange = { blues = it; acknowledged = false; onEdited() },
                     label = { Text("蓝球，可修改；多个号码用空格分隔") }, enabled = !state.isSavingPrediction, singleLine = true)

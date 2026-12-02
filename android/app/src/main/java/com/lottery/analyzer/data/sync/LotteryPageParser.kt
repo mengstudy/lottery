@@ -65,6 +65,11 @@ object LotteryPageParser {
         }
         require(reds.size == type.redCount && (type.allowDuplicateRed || reds.distinct().size == reds.size) && reds.all { it in type.redRange })
         require(blues.size == type.blueCount && blues.distinct().size == blues.size && blues.all { it in 1..type.maxBlueNumber })
-        return LotteryRecord(issue, date, if (type.keepRedOrder) reds else reds.sorted(), blues.sorted())
+        val hasFuyunPrize = if (type == LotteryType.SSQ) {
+            val fyjCount = item.get("fyjCount")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
+            val fyjMoney = item.get("fyjMoney")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
+            fyjCount.isNotEmpty() || fyjMoney.isNotEmpty()
+        } else false
+        return LotteryRecord(issue, date, if (type.keepRedOrder) reds else reds.sorted(), blues.sorted(), hasFuyunPrize = hasFuyunPrize)
     }
 }

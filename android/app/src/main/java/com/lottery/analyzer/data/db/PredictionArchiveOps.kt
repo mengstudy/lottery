@@ -17,20 +17,27 @@ object PredictionArchiveOps {
         val keepOrder = record.lotteryType.keepRedOrder && record.digit3PlayType?.isOrderInsensitive != true
         val targetReds = if (keepOrder) record.redBalls else record.redBalls.sorted()
         val targetBlues = record.blueBalls.sorted()
+        val targetRedDans = record.redDanBalls.sorted()
+        val targetBlueDans = record.blueDanBalls.sorted()
         val targetPlay = record.kl8PlayType?.name
         val targetDigit3Play = record.digit3PlayType?.name
 
         val existing = sql.query(
-            "SELECT red_balls, blue_balls, kl8_play_type, digit3_play_type FROM user_predictions WHERE quarantined = 0 AND lottery_type = ? AND target_issue = ?",
+            "SELECT red_balls, blue_balls, kl8_play_type, digit3_play_type, red_dan_balls, blue_dan_balls, is_dlt_addition FROM user_predictions WHERE quarantined = 0 AND lottery_type = ? AND target_issue = ?",
             listOf(record.lotteryType.name, record.targetIssue)
         )
         val duplicated = existing.any { row ->
             val rawReds = parseBalls(row["red_balls"])
             val reds = if (keepOrder) rawReds else rawReds.sorted()
             val blues = parseBalls(row["blue_balls"]).sorted()
+            val redDans = parseBalls(row["red_dan_balls"]).sorted()
+            val blueDans = parseBalls(row["blue_dan_balls"]).sorted()
             val play = row["kl8_play_type"]
             val digit3Play = row["digit3_play_type"]
-            reds == targetReds && blues == targetBlues && play == targetPlay && digit3Play == targetDigit3Play
+            val addFlag = (row["is_dlt_addition"]?.toIntOrNull() ?: 0) == 1
+            reds == targetReds && blues == targetBlues && redDans == targetRedDans &&
+                blueDans == targetBlueDans && play == targetPlay &&
+                digit3Play == targetDigit3Play && addFlag == record.isDltAddition
         }
         if (duplicated) {
             throw IllegalArgumentException("第 ${record.targetIssue} 期已存在相同号码方案，请勿重复保存")

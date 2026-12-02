@@ -127,6 +127,10 @@ class SSQCrawler:
                     
                     # 提取中奖地区（字段名：content）
                     region_info = item.get('content', '')
+                    # 提取福运奖标识（官方接口开启福运奖时 fyjCount / fyjMoney 非空）
+                    fyj_count = str(item.get('fyjCount', '') or '').strip()
+                    fyj_money = str(item.get('fyjMoney', '') or '').strip()
+                    has_fuyun_prize = 1 if (fyj_count or fyj_money) else 0
                     
                     if draw_date:
                         results.append({
@@ -134,7 +138,8 @@ class SSQCrawler:
                             'red_balls': red_balls,
                             'blue_ball': blue_ball,
                             'draw_date': draw_date.strftime('%Y-%m-%d'),
-                            'region': region_info
+                            'region': region_info,
+                            'has_fuyun_prize': has_fuyun_prize
                         })
                         
                 except (ValueError, KeyError, TypeError) as e:

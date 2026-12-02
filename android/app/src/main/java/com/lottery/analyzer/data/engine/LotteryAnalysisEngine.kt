@@ -245,21 +245,31 @@ object LotteryAnalysisEngine {
         val actualRedSet = actualDraw.redBalls.toSet()
         val actualBlueSet = actualDraw.blueBalls.toSet()
 
-        val hitReds = prediction.redBalls.filter { it in actualRedSet }.sorted()
-        val hitBlues = prediction.blueBalls.filter { it in actualBlueSet }.sorted()
+        val hitReds = (prediction.redDanBalls + prediction.redBalls).filter { it in actualRedSet }.distinct().sorted()
+        val hitBlues = (prediction.blueDanBalls + prediction.blueBalls).filter { it in actualBlueSet }.distinct().sorted()
 
         val rCount = hitReds.size
         val bCount = hitBlues.size
 
         val draft = com.lottery.analyzer.data.model.PredictionDraft(
             prediction.lotteryType, prediction.redBalls, prediction.blueBalls, prediction.strategy,
-            prediction.kind, prediction.kl8PlayType, prediction.blueSource, digit3PlayType = prediction.digit3PlayType
+            prediction.kind, prediction.kl8PlayType, prediction.blueSource,
+            digit3PlayType = prediction.digit3PlayType,
+            redDanBalls = prediction.redDanBalls,
+            blueDanBalls = prediction.blueDanBalls,
+            isDltAddition = prediction.isDltAddition
         )
         val invalid = runCatching { com.lottery.analyzer.data.model.PredictionRules.validate(draft) }.exceptionOrNull()
+        if (invalid == null && (prediction.lotteryType == LotteryType.SSQ || prediction.lotteryType == LotteryType.DLT) &&
+            (prediction.kind == com.lottery.analyzer.data.model.PredictionKind.COMPOUND || prediction.kind == com.lottery.analyzer.data.model.PredictionKind.DAN_TUO)
+        ) {
+            return verifySsqOrDltMultiBet(prediction, actualDraw, actualRedSet, actualBlueSet, hitReds, hitBlues)
+        }
         if (prediction.kind != com.lottery.analyzer.data.model.PredictionKind.SINGLE || invalid != null) {
             val reason = when (prediction.kind) {
                 com.lottery.analyzer.data.model.PredictionKind.REFERENCE -> "参考池仅显示命中，不判定单注奖级"
                 com.lottery.analyzer.data.model.PredictionKind.COMPOUND -> "复式池需展开为单注核验，不按单注判奖"
+                com.lottery.analyzer.data.model.PredictionKind.DAN_TUO -> "胆拖方案校验未通过，无法算奖"
                 com.lottery.analyzer.data.model.PredictionKind.LEGACY_UNCONFIRMED -> "旧记录类型待确认，仅显示命中"
                 else -> "记录号码与玩法不匹配，无法判奖"
             }
@@ -283,20 +293,22 @@ object LotteryAnalysisEngine {
                     (rCount == 5 && bCount == 0) || (rCount == 4 && bCount == 1) -> { summary = "✨ 四等奖 (命中 $rCount+$bCount)"; isWon = true }
                     (rCount == 4 && bCount == 0) || (rCount == 3 && bCount == 1) -> { summary = "✨ 五等奖 (命中 $rCount+$bCount)"; isWon = true }
                     bCount == 1 -> { summary = "✨ 六等奖 (命中蓝球)"; isWon = true }
+                    rCount == 3 && bCount == 0 && actualDraw.hasFuyunPrize -> { summary = "✨ 福运奖 (命中3红，单注5元)"; isWon = true }
                     else -> summary = "未中奖 (命中 $rCount+$bCount)"
                 }
             }
             LotteryType.DLT -> {
+                val addTag = if (prediction.isDltAddition) "[追加]" else ""
                 when {
-                    rCount == 5 && bCount == 2 -> { summary = "🎉 一等奖 (命中5+2)"; isWon = true }
-                    rCount == 5 && bCount == 1 -> { summary = "🎉 二等奖 (命中5+1)"; isWon = true }
-                    rCount == 5 && bCount == 0 -> { summary = "🎉 三等奖 (命中5+0)"; isWon = true }
-                    rCount == 4 && bCount == 2 -> { summary = "✨ 四等奖 (命中4+2)"; isWon = true }
-                    rCount == 4 && bCount == 1 -> { summary = "✨ 五等奖 (命中4+1)"; isWon = true }
-                    rCount == 3 && bCount == 2 -> { summary = "✨ 六等奖 (命中3+2)"; isWon = true }
-                    rCount == 4 && bCount == 0 -> { summary = "✨ 七等奖 (命中4+0)"; isWon = true }
-                    (rCount == 3 && bCount == 1) || (rCount == 2 && bCount == 2) -> { summary = "✨ 八等奖 (命中 $rCount+$bCount)"; isWon = true }
-                    (rCount == 3 && bCount == 0) || (rCount == 1 && bCount == 2) || (rCount == 2 && bCount == 1) || (rCount == 0 && bCount == 2) -> { summary = "✨ 九等奖 (命中 $rCount+$bCount)"; isWon = true }
+                    rCount == 5 && bCount == 2 -> { summary = "🎉 一等奖$addTag (命中5+2)"; isWon = true }
+                    rCount == 5 && bCount == 1 -> { summary = "🎉 二等奖$addTag (命中5+1)"; isWon = true }
+                    (rCount == 5 && bCount == 0) || (rCount == 4 && bCount == 2) -> { summary = "🎉 三等奖 (命中 $rCount+$bCount)"; isWon = true }
+                    rCount == 4 && bCount == 1 -> { summary = "✨ 四等奖 (命中4+1)"; isWon = true }
+                    (rCount == 4 && bCount == 0) || (rCount == 3 && bCount == 2) -> { summary = "✨ 五等奖 (命中 $rCount+$bCount)"; isWon = true }
+                    (rCount == 3 && bCount == 1) || (rCount == 2 && bCount == 2) -> { summary = "✨ 六等奖 (命中 $rCount+$bCount)"; isWon = true }
+                    (rCount == 3 && bCount == 0) || (rCount == 2 && bCount == 1) || (rCount == 1 && bCount == 2) || (rCount == 0 && bCount == 2) -> {
+                        summary = "✨ 七等奖 (命中 $rCount+$bCount)"; isWon = true
+                    }
                     else -> summary = "未中奖 (命中 $rCount+$bCount)"
                 }
             }
@@ -545,6 +557,99 @@ object LotteryAnalysisEngine {
             hitBlueBalls = hitBlues,
             resultSummary = summary,
             isWon = isWon
+        )
+    }
+
+    private fun verifySsqOrDltMultiBet(
+        prediction: com.lottery.analyzer.data.model.PredictionRecord,
+        actualDraw: LotteryRecord,
+        actualRedSet: Set<Int>,
+        actualBlueSet: Set<Int>,
+        hitReds: List<Int>,
+        hitBlues: List<Int>
+    ): com.lottery.analyzer.data.model.PredictionVerificationResult {
+        val type = prediction.lotteryType
+        fun comb(n: Int, k: Int): Long {
+            if (k < 0 || k > n) return 0L
+            if (k == 0 || k == n) return 1L
+            var res = 1L
+            val m = minOf(k, n - k)
+            for (i in 1..m) res = res * (n - i + 1) / i
+            return res
+        }
+
+        val redDans = prediction.redDanBalls
+        val redTuos = prediction.redBalls
+        val blueDans = prediction.blueDanBalls
+        val blueTuos = prediction.blueBalls
+
+        val redDanHit = redDans.count { it in actualRedSet }
+        val redTuoHit = redTuos.count { it in actualRedSet }
+        val redTuoMiss = redTuos.size - redTuoHit
+        val redPickFromTuo = type.redCount - redDans.size
+
+        val blueDanHit = blueDans.count { it in actualBlueSet }
+        val blueTuoHit = blueTuos.count { it in actualBlueSet }
+        val blueTuoMiss = blueTuos.size - blueTuoHit
+        val bluePickFromTuo = type.blueCount - blueDans.size
+
+        val prizeCounts = linkedMapOf<String, Long>()
+        for (rt in 0..minOf(redPickFromTuo, redTuoHit)) {
+            val redWays = comb(redTuoHit, rt) * comb(redTuoMiss, redPickFromTuo - rt)
+            if (redWays == 0L) continue
+            val rHit = redDanHit + rt
+            for (bt in 0..minOf(bluePickFromTuo, blueTuoHit)) {
+                val blueWays = comb(blueTuoHit, bt) * comb(blueTuoMiss, bluePickFromTuo - bt)
+                if (blueWays == 0L) continue
+                val bHit = blueDanHit + bt
+                val ways = redWays * blueWays
+                val label = if (type == LotteryType.SSQ) {
+                    when {
+                        rHit == 6 && bHit == 1 -> "一等奖"
+                        rHit == 6 && bHit == 0 -> "二等奖"
+                        rHit == 5 && bHit == 1 -> "三等奖"
+                        (rHit == 5 && bHit == 0) || (rHit == 4 && bHit == 1) -> "四等奖"
+                        (rHit == 4 && bHit == 0) || (rHit == 3 && bHit == 1) -> "五等奖"
+                        bHit == 1 -> "六等奖"
+                        rHit == 3 && bHit == 0 && actualDraw.hasFuyunPrize -> "福运奖"
+                        else -> null
+                    }
+                } else {
+                    when {
+                        rHit == 5 && bHit == 2 -> "一等奖"
+                        rHit == 5 && bHit == 1 -> "二等奖"
+                        (rHit == 5 && bHit == 0) || (rHit == 4 && bHit == 2) -> "三等奖"
+                        rHit == 4 && bHit == 1 -> "四等奖"
+                        (rHit == 4 && bHit == 0) || (rHit == 3 && bHit == 2) -> "五等奖"
+                        (rHit == 3 && bHit == 1) || (rHit == 2 && bHit == 2) -> "六等奖"
+                        (rHit == 3 && bHit == 0) || (rHit == 2 && bHit == 1) || (rHit == 1 && bHit == 2) || (rHit == 0 && bHit == 2) -> "七等奖"
+                        else -> null
+                    }
+                }
+                if (label != null) {
+                    prizeCounts[label] = (prizeCounts[label] ?: 0L) + ways
+                }
+            }
+        }
+
+        val totalBets = comb(redTuos.size, redPickFromTuo) * comb(blueTuos.size, bluePickFromTuo)
+        val totalWonBets = prizeCounts.values.sum()
+        val addTag = if (type == LotteryType.DLT && prediction.isDltAddition) "[追加]" else ""
+        val summary = if (totalWonBets > 0L) {
+            val detail = prizeCounts.entries.joinToString("、") { "${it.key}×${it.value}注" }
+            "🎉 ${prediction.kind.title}$addTag 共${totalBets}注，中${totalWonBets}注 ($detail)"
+        } else {
+            "${prediction.kind.title}$addTag 共${totalBets}注未中奖（命中 ${hitReds.size}+${hitBlues.size}）"
+        }
+
+        return com.lottery.analyzer.data.model.PredictionVerificationResult(
+            record = prediction,
+            isDrawn = true,
+            actualRecord = actualDraw,
+            hitRedBalls = hitReds,
+            hitBlueBalls = hitBlues,
+            resultSummary = summary,
+            isWon = totalWonBets > 0L
         )
     }
 

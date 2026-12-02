@@ -74,10 +74,17 @@ object DatabaseHelper {
                             red_6 INTEGER NOT NULL,
                             blue INTEGER NOT NULL,
                             draw_date DATE NOT NULL,
-                            region TEXT
+                            region TEXT,
+                            has_fuyun_prize INTEGER DEFAULT 0
                         );
                         """.trimIndent()
                     )
+                    val ssqCols = db.rawQuery("PRAGMA table_info(lottery_results)", null).use { cursor ->
+                        buildSet { while (cursor.moveToNext()) add(cursor.getString(cursor.getColumnIndexOrThrow("name"))) }
+                    }
+                    if ("has_fuyun_prize" !in ssqCols) {
+                        db.execSQL("ALTER TABLE lottery_results ADD COLUMN has_fuyun_prize INTEGER DEFAULT 0")
+                    }
                     db.execSQL("CREATE INDEX IF NOT EXISTS idx_ssq_issue ON lottery_results(issue);")
                     db.execSQL("CREATE INDEX IF NOT EXISTS idx_ssq_draw_date ON lottery_results(draw_date);")
                 }

@@ -17,11 +17,14 @@ class PredictionRulesTest {
     }
     @Test fun referenceAndLegacyRecordsNeverPretendToBeWinningSingles(){
         val draw=LotteryRecord("2026001","2026-11-01",(1..6).toList(),listOf(1))
-        for(kind in listOf(PredictionKind.REFERENCE,PredictionKind.COMPOUND,PredictionKind.LEGACY_UNCONFIRMED)) {
+        for(kind in listOf(PredictionKind.REFERENCE,PredictionKind.LEGACY_UNCONFIRMED)) {
             val pred=PredictionRecord(lotteryType=LotteryType.SSQ,targetIssue="2026001",redBalls=(1..7).toList(),blueBalls=listOf(1),strategy="test",createdAt="",kind=kind)
             val result=LotteryAnalysisEngine.verifyPrediction(pred,draw)
             assertFalse(result.isWon);assertFalse(result.resultSummary.contains("未中奖"));assertEquals(6,result.hitRedBalls.size)
         }
+        val compoundPred=PredictionRecord(lotteryType=LotteryType.SSQ,targetIssue="2026001",redBalls=(1..7).toList(),blueBalls=listOf(1),strategy="test",createdAt="",kind=PredictionKind.COMPOUND)
+        val compoundResult=LotteryAnalysisEngine.verifyPrediction(compoundPred,draw)
+        assertTrue(compoundResult.isWon);assertTrue(compoundResult.resultSummary.contains("一等奖×1注"))
     }
     @Test fun validSingleStillReceivesPrizeVerification(){
         val pred=PredictionRecord(lotteryType=LotteryType.SSQ,targetIssue="2026001",redBalls=(1..6).toList(),blueBalls=listOf(1),strategy="test",createdAt="",kind=PredictionKind.SINGLE)

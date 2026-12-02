@@ -590,10 +590,20 @@ class LotteryViewModel @JvmOverloads constructor(
         targetIssue: String = "", kind: PredictionKind? = null,
         playType: Kl8PlayType? = null, blueSource: BlueSource = BlueSource.PROVIDED,
         archiveParentEntryId: String? = null,
-        digit3PlayType: Digit3PlayType? = null
+        digit3PlayType: Digit3PlayType? = null,
+        redDanBalls: List<Int> = emptyList(),
+        blueDanBalls: List<Int> = emptyList(),
+        isDltAddition: Boolean = false
     ) {
         val type = _uiState.value.currentType
-        val resolvedKind = kind ?: PredictionRules.classify(type, redBalls, blueBalls)
+        val sortedRedDan = redDanBalls.distinct().sorted()
+        val sortedBlueDan = blueDanBalls.distinct().sorted()
+        val resolvedKind = kind ?: if (sortedRedDan.isNotEmpty() || sortedBlueDan.isNotEmpty()) {
+            PredictionKind.DAN_TUO
+        } else {
+            PredictionRules.classify(type, redBalls, blueBalls)
+        }
+        val resolvedAddition = isDltAddition && type == LotteryType.DLT
         val resolvedDigit3 = if (type.isDigit3Type && resolvedKind == PredictionKind.SINGLE) {
             digit3PlayType ?: _uiState.value.digit3PlayType
         } else null
@@ -601,7 +611,11 @@ class LotteryViewModel @JvmOverloads constructor(
         val draft = PredictionDraft(type, if (keepOrder) redBalls else redBalls.sorted(), blueBalls.sorted(), strategy,
             resolvedKind,
             playType ?: if (resolvedKind == PredictionKind.SINGLE) PredictionRules.inferPlay(type, redBalls) else null,
-            if (blueBalls.isEmpty()) BlueSource.NONE else blueSource, archiveParentEntryId, resolvedDigit3)
+            if (blueBalls.isEmpty() && sortedBlueDan.isEmpty()) BlueSource.NONE else blueSource,
+            archiveParentEntryId, resolvedDigit3,
+            redDanBalls = sortedRedDan,
+            blueDanBalls = sortedBlueDan,
+            isDltAddition = resolvedAddition)
         try { PredictionRules.validate(draft) }
         catch (e: Exception) { feedback(e.message ?: "号码无效"); return }
         if (_uiState.value.isSavingPrediction) return
@@ -609,6 +623,9 @@ class LotteryViewModel @JvmOverloads constructor(
             it.lotteryType == draft.lotteryType &&
                 it.redBalls == draft.redBalls &&
                 it.blueBalls == draft.blueBalls &&
+                it.redDanBalls == draft.redDanBalls &&
+                it.blueDanBalls == draft.blueDanBalls &&
+                it.isDltAddition == draft.isDltAddition &&
                 it.kl8PlayType == draft.kl8PlayType &&
                 it.digit3PlayType == draft.digit3PlayType
         }
@@ -654,11 +671,14 @@ class LotteryViewModel @JvmOverloads constructor(
                     createdAtEpoch = time.toEpochMilli(), archiveParentEntryId = original.archiveParentEntryId,
                     collectionSnapshot = if (original.archiveParentEntryId == null) collectionSnapshot(_uiState.value, targetIssue.trim()) else null,
                     archiveEditedAtEpoch = _uiState.value.pendingEditedAtEpoch,
-                    digit3PlayType = draft.digit3PlayType)
+                    digit3PlayType = draft.digit3PlayType,
+                    redDanBalls = draft.redDanBalls,
+                    blueDanBalls = draft.blueDanBalls,
+                    isDltAddition = draft.isDltAddition)
             }.also { list ->
                 val distinctCount = list.map {
                     val keep = it.lotteryType.keepRedOrder && it.digit3PlayType?.isOrderInsensitive != true
-                    listOf(it.lotteryType.name, it.targetIssue, if (keep) it.redBalls else it.redBalls.sorted(), it.blueBalls.sorted(), it.kl8PlayType?.name, it.digit3PlayType?.name)
+                    listOf(it.lotteryType.name, it.targetIssue, if (keep) it.redBalls else it.redBalls.sorted(), it.blueBalls.sorted(), it.redDanBalls.sorted(), it.blueDanBalls.sorted(), it.isDltAddition, it.kl8PlayType?.name, it.digit3PlayType?.name)
                 }.toSet().size
                 require(distinctCount == list.size) { "待保存方案中存在重复的号码组合" }
             }
