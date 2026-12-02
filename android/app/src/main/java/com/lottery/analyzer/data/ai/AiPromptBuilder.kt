@@ -6,7 +6,7 @@ import com.lottery.analyzer.data.model.*
 object AiPromptBuilder {
     fun build(r: AiRecommendationRequest): AiPromptContent {
         var prompt=userPrompt(r.lotteryType,r.analysis,r.targetNextIssue,r.mode,r.userSelection,r.topOtherBalls,
-            r.topOtherBlues,r.otherBets,r.otherCompleteBets,r.betCount,r.kl8PlayType,r.windowContext, r.selectionContext != null)
+            r.topOtherBlues,r.otherBets,r.otherCompleteBets,r.betCount,r.kl8PlayType,r.digit3PlayType,r.windowContext, r.selectionContext != null)
         if(r.selectionContext!=null)prompt=prompt.substringBefore("\n请在 200 字内简述推演思路")
         r.memoryContext?.let { memory ->
             prompt+="\n【逐期记忆摘要：仅截止${memory.asOfIssue}，窗口${memory.historyPeriods}期】\n"+
@@ -45,15 +45,17 @@ object AiPromptBuilder {
             } else ""
         } else ""
         val reasoningHint = "\n注意：所有候选均已提前计算好指标并通过合法校验，严禁在思考中枚举或穷举多组之间的组合、逐个重算指标或核对号码重叠，请直接单轮扫描对比后快速选出。"
+        val targetPickCount = minOf(r.betCount, selection.candidates.size)
         prompt=prompt+"\n【本地候选：只能选编号，不能改写号码】\n"+selection.candidates.joinToString("\n") {
-            "[${it.id}] ${it.reds.joinToString(" ")}"+if(it.blues.isNotEmpty())" + ${it.blues.joinToString(" ")}" else ""
+            val redLabel = if (r.lotteryType.isDigit3Type) r.digit3PlayType.formatBalls(it.reds) else it.reds.joinToString(" ")
+            "[${it.id}] $redLabel"+if(it.blues.isNotEmpty())" + ${it.blues.joinToString(" ")}" else ""
         }+"\n"+selection.candidates.joinToString("\n") {
             "[${it.id}] ${it.strategy} 和${it.sum} 奇${it.odd}:${it.reds.size-it.odd} 区${it.zones.joinToString(":")} 连${it.consecutive} 心水重${it.heartOverlap} 他人重${it.minOtherOverlap}~${it.maxOtherOverlap}"
         }+"\n在符合心水等软偏好的候选之间，优先降低已选各组的号码重叠，说明多样性取舍；不把多样性说成提高中奖概率。"+
             fusionLadderHint+
             blueSelectionHint+
             reasoningHint+
-            "\n请选择${r.betCount}个不同编号，仅返回JSON：{\"candidate_ids\":[\"实际候选编号\"],\"explanation\":\"简短依据\",\"strategy_summary\":\"偏好总结\"}。数组必须使用上方真实编号。"
+            "\n请选择${targetPickCount}个不同编号，仅返回JSON：{\"candidate_ids\":[\"实际候选编号\"],\"explanation\":\"简短依据\",\"strategy_summary\":\"偏好总结\"}。数组必须使用上方真实编号。"
         val sysMsg = "你是候选编号选择器。只能从给定候选中选择编号，不得生成新号码或修改候选。禁止长篇推理过程、禁止穷举多组组合，遵守用户硬约束并只能引用提供的统计，直接单轮扫描指标并只输出纯JSON，不使用Markdown，不声称提高中奖概率。"
         return AiPromptContent(sysMsg, prompt)
     }
@@ -86,6 +88,7 @@ object AiPromptBuilder {
         otherCompleteBets: List<Pair<List<Int>, List<Int>>> = emptyList(),
         betCount: Int,
         kl8PlayType: Kl8PlayType = Kl8PlayType.XUAN_TEN,
+        digit3PlayType: Digit3PlayType = Digit3PlayType.DIRECT,
         windowContext: AiWindowContext? = null,
         isSelectionMode: Boolean = false
     ): String {
@@ -95,10 +98,16 @@ object AiPromptBuilder {
             lotteryType.isDigitType -> minOf(4, maxOf(1, lotteryType.redCount - 1))
             else -> 4
         }
-        if (lotteryType == LotteryType.KL8) {
-            sb.appendLine("【彩种与玩法】: 快乐8 - ${kl8PlayType.title} (单注选 ${kl8PlayType.pickCount} 码，${kl8PlayType.desc})")
-        } else {
-            sb.appendLine("【彩种】: ${lotteryType.title} (${lotteryType.subtitle})")
+        when {
+            lotteryType == LotteryType.KL8 -> {
+                sb.appendLine("【彩种与玩法】: 快乐8 - ${kl8PlayType.title} (单注选 ${kl8PlayType.pickCount} 码，${kl8PlayType.desc})")
+            }
+            lotteryType.isDigit3Type -> {
+                sb.appendLine("【彩种与玩法】: ${lotteryType.title} - ${digit3PlayType.title} (${digit3PlayType.desc})")
+            }
+            else -> {
+                sb.appendLine("【彩种】: ${lotteryType.title} (${lotteryType.subtitle})")
+            }
         }
         sb.appendLine("【分析基准期】: 第 ${analysis.issue} 期 (开奖日: ${analysis.drawDate})")
         sb.appendLine("【下期目标期号】: ${targetNextIssue.ifBlank { "待用户核对官方期号，不能自行编造" }}")

@@ -94,7 +94,7 @@ fun ToolsScreen(
         }
     }
 
-    fun generateSingleBet(type: LotteryType) = com.lottery.analyzer.data.engine.LotteryBetGenerator.generate(type, uiState.analysis)
+    fun generateSingleBet(type: LotteryType) = com.lottery.analyzer.data.engine.LotteryBetGenerator.generate(type, uiState.analysis, uiState.digit3PlayType)
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -185,7 +185,7 @@ fun ToolsScreen(
                                 LotteryType.SSQ -> "含 1 码蓝球"
                                 LotteryType.DLT -> "含 2 码后区蓝球"
                                 LotteryType.KL8 -> "选十玩法推荐"
-                                LotteryType.FC3D, LotteryType.PL3 -> "百十个三位(0~9)"
+                                LotteryType.FC3D, LotteryType.PL3 -> "${uiState.digit3PlayType.title} (0~9)"
                                 LotteryType.PL5 -> "万千百十个(0~9)"
                             },
                             fontSize = 11.sp,
@@ -200,6 +200,35 @@ fun ToolsScreen(
                         color = TextSecondary,
                         modifier = Modifier.padding(start = 14.dp, top = 2.dp, bottom = 12.dp)
                     )
+
+                    if (uiState.currentType.isDigit3Type) {
+                        FlowRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            com.lottery.analyzer.data.model.Digit3PlayType.availableFor(uiState.currentType).forEach { play ->
+                                val isSelected = play == uiState.digit3PlayType
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (isSelected) RedPrimary else Color(0xFFF1F5F9))
+                                        .clickable { viewModel.setDigit3PlayType(play) }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = play.title,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) Color.White else TextPrimary
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     // 动作按钮栏
                     Row(
@@ -239,10 +268,11 @@ fun ToolsScreen(
                         OutlinedButton(
                             onClick = {
                                 generatedBets.forEachIndexed { i, b ->
+                                    val playSuffix = if (uiState.currentType.isDigit3Type) "[${uiState.digit3PlayType.title}]" else ""
                                     viewModel.savePredictionRecord(
                                         redBalls = b.redBalls,
                                         blueBalls = b.blueBalls,
-                                        strategy = "黄金比例智能模拟(第${i + 1}注)",
+                                        strategy = "黄金比例智能模拟$playSuffix(第${i + 1}注)",
                                         blueSource = com.lottery.analyzer.data.model.BlueSource.GENERATED_CONFIRMED
                                     )
                                 }
@@ -263,6 +293,7 @@ fun ToolsScreen(
                                 index = index + 1,
                                 bet = bet,
                                 lotteryType = uiState.currentType,
+                                digit3PlayType = if (uiState.currentType.isDigit3Type) uiState.digit3PlayType else null,
                                 onSyncToHeartBalls = {
                                     viewModel.setHeartBalls(bet.redBalls.toSet())
                                     scope.launch {
@@ -323,9 +354,11 @@ fun ToolsScreen(
                 otherBallSet = uiState.frequencyResult.frequencyMap.keys,
                 otherBets = uiState.frequencyResult.parsedBets,
                 kl8PlayType = uiState.kl8PlayType,
+                digit3PlayType = uiState.digit3PlayType,
                 windowOptions = uiState.aiWindowOptions,
                 onWindowOptionsChange = viewModel::updateAiWindowOptions,
                 onKl8PlayTypeChange = { viewModel.setKl8PlayType(it) },
+                onDigit3PlayTypeChange = { viewModel.setDigit3PlayType(it) },
                 onOpenSettings = { viewModel.setAiSettingsDialogVisible(true) },
                 onRunAnalysis = { mode, count -> viewModel.runAiAnalysis(mode, count) },
                 onSaveBetToPrediction = { index -> viewModel.saveAiBetToPrediction(index) },
@@ -494,6 +527,7 @@ private fun SingleBetResultCard(
     index: Int,
     bet: GeneratedLotteryBet,
     lotteryType: LotteryType,
+    digit3PlayType: com.lottery.analyzer.data.model.Digit3PlayType? = null,
     onSyncToHeartBalls: () -> Unit,
     onSavePrediction: () -> Unit
 ) {
@@ -635,18 +669,39 @@ private fun SingleBetResultCard(
                 }
             }
             LotteryType.FC3D, LotteryType.PL3, LotteryType.PL5 -> {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    bet.redBalls.forEach { ball ->
-                        LotteryBall(
-                            number = ball,
-                            style = BallStyle.RED,
-                            size = 34.dp,
-                            fontSize = 13
+                val isTagStyle = digit3PlayType != null && !digit3PlayType.usesThreeDigitPool &&
+                    digit3PlayType != com.lottery.analyzer.data.model.Digit3PlayType.ONE_D &&
+                    digit3PlayType != com.lottery.analyzer.data.model.Digit3PlayType.TWO_D &&
+                    digit3PlayType != com.lottery.analyzer.data.model.Digit3PlayType.GUESS_1D &&
+                    digit3PlayType != com.lottery.analyzer.data.model.Digit3PlayType.GUESS_2D
+                if (isTagStyle && digit3PlayType != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFFFEF2F2))
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = digit3PlayType.formatBalls(bet.redBalls),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = RedDark
                         )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        bet.redBalls.forEach { ball ->
+                            LotteryBall(
+                                number = ball,
+                                style = BallStyle.RED,
+                                size = 34.dp,
+                                fontSize = 13
+                            )
+                        }
                     }
                 }
             }

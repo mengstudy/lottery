@@ -91,7 +91,7 @@ fun LotteryBall(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = String.format("%02d", number),
+                text = if (number < 0) "*" else String.format("%02d", number),
                 color = textColor,
                 fontSize = fontSize.sp,
                 fontWeight = FontWeight.Bold

@@ -36,26 +36,54 @@ object CandidatePoolEngine {
         }
         fun pick(strategy: WindowStrategy): List<Int> {
             val all = frequency.keys.toList(); val n = rules.redCount
-            val allowDup = rules.type.allowDuplicateRed
-            val picked = when(strategy) {
-                WindowStrategy.HOT -> weighted(all,n,frequency,false, allowDup)
-                WindowStrategy.COLD -> weighted(all,n,frequency,true, allowDup)
-                WindowStrategy.BALANCED -> {
-                    val ranked = all.sortedWith(compareByDescending<Int>{frequency.getValue(it)}.thenBy{it})
-                    val half = ranked.size/2
-                    weighted(ranked.take(half),(n+1)/2,frequency,false, allowDup) + weighted(ranked.drop(half),n/2,frequency,true, allowDup)
-                }
-                WindowStrategy.SEGMENT -> {
-                    val zoneCount = if(r.lotteryType==LotteryType.KL8) 4 else 3
-                    val extras=(0 until zoneCount).shuffled(random).take(n%zoneCount)
-                    (0 until zoneCount).flatMap { zone -> all.filter{(it - rules.type.minRedNumber)*zoneCount/all.size==zone}.shuffled(random).take(n/zoneCount+if(zone in extras)1 else 0) }
-                }
-                WindowStrategy.CONSECUTIVE -> {
-                    val first=random.nextInt(rules.type.minRedNumber,rules.type.maxRedNumber)
-                    listOf(first,first+1)+all.filter{it!=first&&it!=first+1}.shuffled(random).take(n-2)
+            val digit3Play = rules.digit3PlayType
+            if (rules.type.isDigit3Type && digit3Play != null && !digit3Play.usesThreeDigitPool) {
+                return when (digit3Play) {
+                    Digit3PlayType.ONE_D -> MutableList(3) { -1 }.apply {
+                        this[random.nextInt(3)] = weighted(all, 1, frequency, strategy == WindowStrategy.COLD)[0]
+                    }
+                    Digit3PlayType.GUESS_1D -> weighted(all, 1, frequency, strategy == WindowStrategy.COLD)
+                    Digit3PlayType.TWO_D -> {
+                        val skip = random.nextInt(3)
+                        List(3) { idx -> if (idx == skip) -1 else weighted(all, 1, frequency, strategy == WindowStrategy.COLD)[0] }
+                    }
+                    Digit3PlayType.GUESS_2D -> weighted(all, 2, frequency, strategy == WindowStrategy.COLD, allowDup = true).sorted()
+                    Digit3PlayType.SUM -> {
+                        val picked3 = weighted(all, 3, frequency, strategy == WindowStrategy.COLD, allowDup = true)
+                        listOf(picked3.sum().coerceIn(0, 27))
+                    }
+                    Digit3PlayType.GUESS_BIG_SMALL, Digit3PlayType.GUESS_ODD_EVEN -> listOf(random.nextInt(2))
+                    Digit3PlayType.GUESS_THREE_SAME, Digit3PlayType.TRACTOR -> listOf(1)
+                    else -> emptyList()
                 }
             }
-            return if (rules.type.keepRedOrder) picked.shuffled(random) else picked.sorted()
+            val allowDup = rules.type.allowDuplicateRed && digit3Play != Digit3PlayType.GROUP_6 && digit3Play != Digit3PlayType.BAO_XUAN_6
+            val picked = if (rules.type.isDigit3Type && (digit3Play == Digit3PlayType.GROUP_3 || digit3Play == Digit3PlayType.BAO_XUAN_3)) {
+                val pair = weighted(all, 2, frequency, strategy == WindowStrategy.COLD, allowDup = false)
+                listOf(pair[0], pair[0], pair[1])
+            } else {
+                when(strategy) {
+                    WindowStrategy.HOT -> weighted(all,n,frequency,false, allowDup)
+                    WindowStrategy.COLD -> weighted(all,n,frequency,true, allowDup)
+                    WindowStrategy.BALANCED -> {
+                        val ranked = all.sortedWith(compareByDescending<Int>{frequency.getValue(it)}.thenBy{it})
+                        val half = ranked.size/2
+                        if (allowDup) weighted(ranked.take(half),(n+1)/2,frequency,false, true) + weighted(ranked.drop(half),n/2,frequency,true, true)
+                        else weighted(ranked.take(half),(n+1)/2,frequency,false, false) + weighted(ranked.drop(half),n/2,frequency,true, false)
+                    }
+                    WindowStrategy.SEGMENT -> {
+                        val zoneCount = if(r.lotteryType==LotteryType.KL8) 4 else 3
+                        val extras=(0 until zoneCount).shuffled(random).take(n%zoneCount)
+                        (0 until zoneCount).flatMap { zone -> all.filter{(it - rules.type.minRedNumber)*zoneCount/all.size==zone}.shuffled(random).take(n/zoneCount+if(zone in extras)1 else 0) }
+                    }
+                    WindowStrategy.CONSECUTIVE -> {
+                        val first=random.nextInt(rules.type.minRedNumber,rules.type.maxRedNumber)
+                        listOf(first,first+1)+all.filter{it!=first&&it!=first+1}.shuffled(random).take(n-2)
+                    }
+                }
+            }
+            val keepOrder = rules.type.keepRedOrder && digit3Play?.isOrderInsensitive != true
+            return if (keepOrder) picked.shuffled(random) else picked.sorted()
         }
         val desired = maxOf(limit,r.betCount)
         val maxOverlap = when {
@@ -81,11 +109,12 @@ object CandidatePoolEngine {
             if(attempt < 3500 && rules.fusion && rules.otherPools.isNotEmpty() && (overlapBuckets[maxO] ?: 0) >= bucketCap) continue
             overlapBuckets[maxO] = (overlapBuckets[maxO] ?: 0) + 1
             val id="C${(pool.size+1).toString().padStart(3,'0')}"
-            pool[reds to blues]=LocalCandidate(id,strategy.name,reds,blues,reds.sum(),reds.count{it%2!=0},
-                (0 until zones).map{zone->reds.count{(it - rules.type.minRedNumber)*zones/rangeSpan==zone}},
-                reds.sorted().zipWithNext().count{(a,b)->b==a+1},reds.count{it in r.userSelection},overlaps.minOrNull()?:0,overlaps.maxOrNull()?:0)
+            pool[reds to blues]=LocalCandidate(id,strategy.name,reds,blues,reds.filter{it>=0}.sum(),reds.count{it>=0&&it%2!=0},
+                (0 until zones).map{zone->reds.count{it>=0&&(it - rules.type.minRedNumber)*zones/rangeSpan==zone}},
+                reds.filter{it>=0}.sorted().zipWithNext().count{(a,b)->b==a+1},reds.count{it in r.userSelection},overlaps.minOrNull()?:0,overlaps.maxOrNull()?:0)
         }
-        require(pool.size>=r.betCount) { "当前约束只找到${pool.size}组合法候选，不足${r.betCount}组；请调整收集号码、玩法或模式" }
+        val minRequired = if (rules.type.isDigit3Type && rules.digit3PlayType?.usesThreeDigitPool == false) 1 else r.betCount
+        require(pool.size >= minRequired) { "当前约束只找到${pool.size}组合法候选，不足${minRequired}组；请调整收集号码、玩法或模式" }
         val candidates=pool.values.toList()
         val order=candidates.map{it.id}.shuffled(Random(StableSeed.of("$seed:pool-baseline")))
         return CandidateSelectionContext(seed,candidates,order,basis=if(r.windowContext!=null)"FREQUENCY" else "OMISSION")

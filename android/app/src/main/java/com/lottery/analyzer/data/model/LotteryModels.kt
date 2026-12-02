@@ -81,6 +81,9 @@ enum class LotteryType(
     /** 是否为数字排列型彩种（0~9、可重复、按位有序） */
     val isDigitType: Boolean get() = this == FC3D || this == PL3 || this == PL5
 
+    /** 是否为3位数字玩法彩种（福彩3D / 排列3，支持直选、组选3、组选6） */
+    val isDigit3Type: Boolean get() = this == FC3D || this == PL3
+
     /** 是否使用体彩中心 Sporttery 接口 */
     val isSportteryApi: Boolean get() = this == DLT || this == PL3 || this == PL5
 
@@ -120,6 +123,75 @@ enum class Kl8PlayType(
     XUAN_THREE("选三", 3, "单注选3码，中2~3码有奖"),
     XUAN_TWO("选二", 2, "单注选2码，中2得19元"),
     XUAN_ONE("选一", 1, "单注选1码，中1得4.6元")
+}
+
+/**
+ * 福彩3D / 排列3 玩法类型
+ * - 排列3 支持：直选、组选3、组选6
+ * - 福彩3D 支持：全部 14 项官方单式玩法（对应规则第八条 13 类投注方式）
+ */
+enum class Digit3PlayType(
+    val title: String,
+    val desc: String,
+    val fc3dOnly: Boolean = false
+) {
+    DIRECT("直选", "百十个位按位全中，单注固定奖金1040元"),
+    GROUP_3("组选3", "两位相同(AAB)不限顺序，单注固定奖金346元"),
+    GROUP_6("组选6", "三位各不相同(ABC)不限顺序，单注固定奖金173元"),
+    TONG_XUAN("通选", "按位全中470元，任意两位按位相同21元", fc3dOnly = true),
+    SUM("和数", "猜3位数字之和(0~27)，最高1040元/最低14元", fc3dOnly = true),
+    BAO_XUAN_3("包选3", "两位相同(AAB)：全中693元，组中173元", fc3dOnly = true),
+    BAO_XUAN_6("包选6", "三位各异(ABC)：全中606元，组中86元", fc3dOnly = true),
+    ONE_D("1D", "指定百/十/个位中1个位置，猜中10元", fc3dOnly = true),
+    GUESS_1D("猜1D", "猜1个数字：中1个2元、中2个12元、中3个230元", fc3dOnly = true),
+    TWO_D("2D", "指定百/十/个位中2个位置按位相同，猜中104元", fc3dOnly = true),
+    GUESS_2D("猜2D", "不定位猜2个数字：两同号37元、两不同号19元", fc3dOnly = true),
+    GUESS_BIG_SMALL("猜大小", "和值大(19~27)或小(0~8)，猜中6元", fc3dOnly = true),
+    GUESS_THREE_SAME("猜三同", "开奖为三个相同数字(豹子)即中104元", fc3dOnly = true),
+    TRACTOR("拖拉机", "开奖为升序或降序连续排列(890等除外)即中65元", fc3dOnly = true),
+    GUESS_ODD_EVEN("猜奇偶", "开奖三位全奇或全偶且性质相符即中8元", fc3dOnly = true);
+
+    /** 是否为不限顺序的组选类玩法（需排序去重保存） */
+    val isOrderInsensitive: Boolean
+        get() = this == GROUP_3 || this == GROUP_6 || this == GUESS_2D
+
+    /** 是否仍采用 3 个 0~9 球常规形态（用于区分非3球玩法） */
+    val usesThreeDigitPool: Boolean
+        get() = this == DIRECT || this == GROUP_3 || this == GROUP_6 ||
+            this == TONG_XUAN || this == BAO_XUAN_3 || this == BAO_XUAN_6
+
+    /** 校验编码后的 redBalls 是否合法 */
+    fun matchesShape(reds: List<Int>): Boolean = when (this) {
+        DIRECT, TONG_XUAN -> reds.size == 3 && reds.all { it in 0..9 }
+        GROUP_3, BAO_XUAN_3 -> reds.size == 3 && reds.all { it in 0..9 } && reds.distinct().size == 2
+        GROUP_6, BAO_XUAN_6 -> reds.size == 3 && reds.all { it in 0..9 } && reds.distinct().size == 3
+        ONE_D -> reds.size == 3 && reds.count { it in 0..9 } == 1 && reds.count { it == -1 } == 2
+        GUESS_1D -> reds.size == 1 && reds[0] in 0..9
+        TWO_D -> reds.size == 3 && reds.count { it in 0..9 } == 2 && reds.count { it == -1 } == 1
+        GUESS_2D -> reds.size == 2 && reds.all { it in 0..9 }
+        SUM -> reds.size == 1 && reds[0] in 0..27
+        GUESS_BIG_SMALL, GUESS_ODD_EVEN -> reds.size == 1 && reds[0] in 0..1
+        GUESS_THREE_SAME, TRACTOR -> reds.size == 1 && reds[0] == 1
+    }
+
+    /** 将内部编码格式化为可读文本 */
+    fun formatBalls(reds: List<Int>): String = when (this) {
+        ONE_D, TWO_D -> reds.joinToString(" ") { if (it < 0) "*" else it.toString() }
+        SUM -> "和值 ${reds.firstOrNull() ?: 0}"
+        GUESS_BIG_SMALL -> if (reds.firstOrNull() == 1) "大 (19~27)" else "小 (0~8)"
+        GUESS_ODD_EVEN -> if (reds.firstOrNull() == 1) "全奇" else "全偶"
+        GUESS_THREE_SAME -> "猜三同 (豹子)"
+        TRACTOR -> "拖拉机 (顺子)"
+        else -> reds.joinToString(" ")
+    }
+
+    companion object {
+        fun availableFor(type: LotteryType): List<Digit3PlayType> = when (type) {
+            LotteryType.FC3D -> values().toList()
+            LotteryType.PL3 -> values().filter { !it.fc3dOnly }
+            else -> emptyList()
+        }
+    }
 }
 
 
@@ -226,7 +298,8 @@ data class PredictionDraft(
     val kind: PredictionKind,
     val kl8PlayType: Kl8PlayType?,
     val blueSource: BlueSource,
-    val archiveParentEntryId: String? = null
+    val archiveParentEntryId: String? = null,
+    val digit3PlayType: Digit3PlayType? = null
 )
 
 data class PredictionRecord(
@@ -245,7 +318,8 @@ data class PredictionRecord(
     val archiveEntryId: String? = null,
     val archiveParentEntryId: String? = null,
     val collectionSnapshot: CollectionSnapshot? = null,
-    val archiveEditedAtEpoch: Long? = null
+    val archiveEditedAtEpoch: Long? = null,
+    val digit3PlayType: Digit3PlayType? = null
 )
 
 /**

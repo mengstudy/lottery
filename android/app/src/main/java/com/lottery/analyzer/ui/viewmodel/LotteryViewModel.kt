@@ -113,6 +113,7 @@ data class LotteryUiState(
     val updateCheckResult: AppUpdateCheckResult? = null,
     // 缩水与旋转矩阵状态
     val kl8PlayType: Kl8PlayType = Kl8PlayType.XUAN_TEN,
+    val digit3PlayType: Digit3PlayType = Digit3PlayType.DIRECT,
     val shrinkSelectedBalls: Set<Int> = emptySet(),
     val shrinkConfig: ShrinkFilterConfig = ShrinkFilterConfig(),
     val shrinkResult: ShrinkResult? = null,
@@ -181,7 +182,7 @@ class LotteryViewModel @JvmOverloads constructor(
     private var dashboardReviewGeneration = 0
     private var dashboardReviewJob: Job? = null
 
-    private data class RestoredInput(val hearts: Set<Int>, val shrink: Set<Int>, val text: String, val play: Kl8PlayType)
+    private data class RestoredInput(val hearts: Set<Int>, val shrink: Set<Int>, val text: String, val play: Kl8PlayType, val digit3Play: Digit3PlayType)
 
     init {
         _uiState.value = _uiState.value.copy(aiMemoryOptions = AiMemoryOptions(
@@ -200,6 +201,7 @@ class LotteryViewModel @JvmOverloads constructor(
         val restoredText = savedStateHandle.get<String>("collected").orEmpty()
         val restoredShrink = savedStateHandle.get<IntArray>("shrink")?.toSet().orEmpty()
         val restoredPlay = runCatching { Kl8PlayType.valueOf(savedStateHandle.get<String>("play") ?: "XUAN_TEN") }.getOrDefault(Kl8PlayType.XUAN_TEN)
+        val restoredDigit3Play = runCatching { Digit3PlayType.valueOf(savedStateHandle.get<String>("digit3Play") ?: "DIRECT") }.getOrDefault(Digit3PlayType.DIRECT)
         viewModelScope.launch {
             try {
                 val (config, registry, backup) = configMutex.withLock {
@@ -223,7 +225,7 @@ class LotteryViewModel @JvmOverloads constructor(
                 if (configGeneration == 0) _uiState.value = _uiState.value.copy(aiError = "AI配置读取失败，请重新配置：${e.message}")
             }
         }
-        switchLotteryType(restoredType, RestoredInput(restoredHearts, restoredShrink, restoredText, restoredPlay))
+        switchLotteryType(restoredType, RestoredInput(restoredHearts, restoredShrink, restoredText, restoredPlay, restoredDigit3Play))
         if (savedStateHandle.get<Boolean>("reviewOpen") == true) {
             openIssueReview(savedStateHandle.get<String>("reviewIssue"))
         }
@@ -275,6 +277,7 @@ class LotteryViewModel @JvmOverloads constructor(
         switchJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
                 currentType = type,
+                digit3PlayType = if (type.isDigit3Type && _uiState.value.digit3PlayType !in Digit3PlayType.availableFor(type)) Digit3PlayType.DIRECT else _uiState.value.digit3PlayType,
                 memoryArchive = MemoryArchiveOverview(), memoryArchiveDetail = null, memoryCollectionDetail = null, memoryArchiveError = null,
                 performanceReport = PerformanceReport(), settlementResult = SettlementResult(), isSettlingArchive = false,
                 showIssueReviewDialog = false, isReviewLoading = false, reviewOptions = emptyList(),
@@ -321,6 +324,7 @@ class LotteryViewModel @JvmOverloads constructor(
                 setHeartBalls(restored.hearts.filter { it in type.redRange }.toSet())
                 setShrinkBalls(restored.shrink.filter { it in type.redRange }.toSet())
                 setKl8PlayType(restored.play)
+                setDigit3PlayType(restored.digit3Play)
                 updateCollectedBallsText(restored.text)
             }
             try {
@@ -585,14 +589,19 @@ class LotteryViewModel @JvmOverloads constructor(
         redBalls: List<Int>, blueBalls: List<Int> = emptyList(), strategy: String,
         targetIssue: String = "", kind: PredictionKind? = null,
         playType: Kl8PlayType? = null, blueSource: BlueSource = BlueSource.PROVIDED,
-        archiveParentEntryId: String? = null
+        archiveParentEntryId: String? = null,
+        digit3PlayType: Digit3PlayType? = null
     ) {
         val type = _uiState.value.currentType
         val resolvedKind = kind ?: PredictionRules.classify(type, redBalls, blueBalls)
-        val draft = PredictionDraft(type, redBalls.sorted(), blueBalls.sorted(), strategy,
+        val resolvedDigit3 = if (type.isDigit3Type && resolvedKind == PredictionKind.SINGLE) {
+            digit3PlayType ?: _uiState.value.digit3PlayType
+        } else null
+        val keepOrder = type.keepRedOrder && resolvedDigit3?.isOrderInsensitive != true
+        val draft = PredictionDraft(type, if (keepOrder) redBalls else redBalls.sorted(), blueBalls.sorted(), strategy,
             resolvedKind,
             playType ?: if (resolvedKind == PredictionKind.SINGLE) PredictionRules.inferPlay(type, redBalls) else null,
-            if (blueBalls.isEmpty()) BlueSource.NONE else blueSource, archiveParentEntryId)
+            if (blueBalls.isEmpty()) BlueSource.NONE else blueSource, archiveParentEntryId, resolvedDigit3)
         try { PredictionRules.validate(draft) }
         catch (e: Exception) { feedback(e.message ?: "号码无效"); return }
         if (_uiState.value.isSavingPrediction) return
@@ -600,7 +609,8 @@ class LotteryViewModel @JvmOverloads constructor(
             it.lotteryType == draft.lotteryType &&
                 it.redBalls == draft.redBalls &&
                 it.blueBalls == draft.blueBalls &&
-                it.kl8PlayType == draft.kl8PlayType
+                it.kl8PlayType == draft.kl8PlayType &&
+                it.digit3PlayType == draft.digit3PlayType
         }
         if (alreadyQueued) {
             feedback("该组号码已在待保存列表中")
@@ -643,10 +653,12 @@ class LotteryViewModel @JvmOverloads constructor(
                     kind = draft.kind, kl8PlayType = draft.kl8PlayType, blueSource = draft.blueSource,
                     createdAtEpoch = time.toEpochMilli(), archiveParentEntryId = original.archiveParentEntryId,
                     collectionSnapshot = if (original.archiveParentEntryId == null) collectionSnapshot(_uiState.value, targetIssue.trim()) else null,
-                    archiveEditedAtEpoch = _uiState.value.pendingEditedAtEpoch)
+                    archiveEditedAtEpoch = _uiState.value.pendingEditedAtEpoch,
+                    digit3PlayType = draft.digit3PlayType)
             }.also { list ->
                 val distinctCount = list.map {
-                    listOf(it.lotteryType.name, it.targetIssue, it.redBalls.sorted(), it.blueBalls.sorted(), it.kl8PlayType?.name)
+                    val keep = it.lotteryType.keepRedOrder && it.digit3PlayType?.isOrderInsensitive != true
+                    listOf(it.lotteryType.name, it.targetIssue, if (keep) it.redBalls else it.redBalls.sorted(), it.blueBalls.sorted(), it.kl8PlayType?.name, it.digit3PlayType?.name)
                 }.toSet().size
                 require(distinctCount == list.size) { "待保存方案中存在重复的号码组合" }
             }
@@ -1136,6 +1148,18 @@ class LotteryViewModel @JvmOverloads constructor(
         )
     }
 
+    /**
+     * 设置福彩3D / 排列3 玩法 (直选 / 组选3 / 组选6)
+     */
+    fun setDigit3PlayType(playType: Digit3PlayType) {
+        if (playType != _uiState.value.digit3PlayType) clearAiResult()
+        savedStateHandle["digit3Play"] = playType.name
+        _uiState.value = _uiState.value.copy(
+            digit3PlayType = playType,
+            shrinkConfig = _uiState.value.shrinkConfig.copy(digit3PlayType = playType)
+        )
+    }
+
     fun updateAiWindowOptions(options: AiWindowOptions) {
         if (options.periods !in 1..1000) return
         clearAiResult()
@@ -1183,7 +1207,7 @@ class LotteryViewModel @JvmOverloads constructor(
                     targetNextIssue = state.nextIssueTarget, mode = mode, userSelection = state.myHeartBalls,
                     topOtherBalls = state.frequencyResult.sortedByFreq, topOtherBlues = state.frequencyResult.sortedBluesByFreq,
                     otherBets = state.frequencyResult.parsedBets, otherCompleteBets = state.frequencyResult.parsedCompleteBets,
-                    betCount = betCount, kl8PlayType = state.kl8PlayType, windowContext = facts.windowContext
+                    betCount = betCount, kl8PlayType = state.kl8PlayType, digit3PlayType = state.digit3PlayType, windowContext = facts.windowContext
                 )
                 val memory=if(state.aiMemoryOptions.enabled) withContext(ioDispatcher) {
                     val context=coroutineContext
@@ -1269,7 +1293,11 @@ class LotteryViewModel @JvmOverloads constructor(
         if (result.lotteryType != _uiState.value.currentType) return
         if (betIndex in result.recommendedBets.indices) {
             val (reds, blues) = result.recommendedBets[betIndex]
-            val playSuffix = if (result.lotteryType == LotteryType.KL8 && result.kl8PlayType != null) "-${result.kl8PlayType.title}" else ""
+            val playSuffix = when {
+                result.lotteryType == LotteryType.KL8 && result.kl8PlayType != null -> "-${result.kl8PlayType.title}"
+                result.lotteryType.isDigit3Type && result.digit3PlayType != null -> "-${result.digit3PlayType.title}"
+                else -> ""
+            }
             val provenance = result.windowContext?.let {
                 "频次v1/${it.strategy.title}/${it.stats.requestedPeriods}期(实${it.stats.sampleCount})/${it.stats.firstIssue}-${it.stats.lastIssue}"
             } ?: "未启用历史频次/截止${result.baseIssue}"
@@ -1281,7 +1309,8 @@ class LotteryViewModel @JvmOverloads constructor(
                 blueBalls = blues,
                 strategy = strategy,
                 targetIssue = target, kind = PredictionKind.SINGLE, playType = result.kl8PlayType,
-                archiveParentEntryId = result.archiveEntryIds.getOrNull(betIndex)
+                archiveParentEntryId = result.archiveEntryIds.getOrNull(betIndex),
+                digit3PlayType = result.digit3PlayType
             )
         }
     }
@@ -1295,24 +1324,31 @@ class LotteryViewModel @JvmOverloads constructor(
         if (result.recommendedBets.isEmpty()) return
         val type = _uiState.value.currentType
         val target = result.targetIssue.ifBlank { _uiState.value.nextIssueTarget }
-        val playSuffix = if (result.lotteryType == LotteryType.KL8 && result.kl8PlayType != null) "-${result.kl8PlayType.title}" else ""
+        val playSuffix = when {
+            result.lotteryType == LotteryType.KL8 && result.kl8PlayType != null -> "-${result.kl8PlayType.title}"
+            result.lotteryType.isDigit3Type && result.digit3PlayType != null -> "-${result.digit3PlayType.title}"
+            else -> ""
+        }
         val provenance = result.windowContext?.let {
             "频次v1/${it.strategy.title}/${it.stats.requestedPeriods}期(实${it.stats.sampleCount})/${it.stats.firstIssue}-${it.stats.lastIssue}"
         } ?: "未启用历史频次/截止${result.baseIssue}"
         val aiVersion = if (result.selectionContext == null) "AIv2" else "AIv3"
 
+        val keepOrder = type.keepRedOrder &&
+            result.digit3PlayType?.isOrderInsensitive != true
         val drafts = mutableListOf<PredictionDraft>()
         result.recommendedBets.forEachIndexed { betIndex, (reds, blues) ->
             val strategy = "$aiVersion[${result.providerName}/${result.modelName}]-${result.mode.title}${playSuffix}/$provenance#${betIndex + 1}"
             val draft = PredictionDraft(
                 lotteryType = type,
-                redBalls = reds.sorted(),
+                redBalls = if (keepOrder) reds else reds.sorted(),
                 blueBalls = blues.sorted(),
                 strategy = strategy,
                 kind = PredictionKind.SINGLE,
                 kl8PlayType = result.kl8PlayType ?: PredictionRules.inferPlay(type, reds),
                 blueSource = if (blues.isEmpty()) BlueSource.NONE else BlueSource.PROVIDED,
-                archiveParentEntryId = result.archiveEntryIds.getOrNull(betIndex)
+                archiveParentEntryId = result.archiveEntryIds.getOrNull(betIndex),
+                digit3PlayType = if (type.isDigit3Type) (result.digit3PlayType ?: _uiState.value.digit3PlayType) else null
             )
             try {
                 PredictionRules.validate(draft)
@@ -1338,9 +1374,15 @@ class LotteryViewModel @JvmOverloads constructor(
     fun saveAllShrinkBetsToPrediction(bets: List<List<Int>>) {
         if (bets.isEmpty()) return
         val type = _uiState.value.currentType
-        val playSuffix = if (type == LotteryType.KL8) "[${_uiState.value.shrinkConfig.kl8PlayType.title}]" else ""
+        val playSuffix = when {
+            type == LotteryType.KL8 -> "[${_uiState.value.shrinkConfig.kl8PlayType.title}]"
+            type.isDigit3Type -> "[${_uiState.value.shrinkConfig.digit3PlayType.title}]"
+            else -> ""
+        }
         val strategyPrefix = "复式缩水$playSuffix[" + _uiState.value.shrinkConfig.wheelMode.title + "]"
 
+        val digit3Play = if (type.isDigit3Type) _uiState.value.shrinkConfig.digit3PlayType else null
+        val keepOrder = type.keepRedOrder && digit3Play?.isOrderInsensitive != true
         val drafts = mutableListOf<PredictionDraft>()
         bets.forEachIndexed { index, reds ->
             val blueList = when (type) {
@@ -1351,12 +1393,13 @@ class LotteryViewModel @JvmOverloads constructor(
             val strategy = "$strategyPrefix#${index + 1}"
             val draft = PredictionDraft(
                 lotteryType = type,
-                redBalls = if (type.keepRedOrder) reds else reds.sorted(),
+                redBalls = if (keepOrder) reds else reds.sorted(),
                 blueBalls = blueList,
                 strategy = strategy,
                 kind = PredictionKind.SINGLE,
                 kl8PlayType = if (type == LotteryType.KL8) _uiState.value.shrinkConfig.kl8PlayType else null,
-                blueSource = if (blueList.isEmpty()) BlueSource.NONE else BlueSource.GENERATED_CONFIRMED
+                blueSource = if (blueList.isEmpty()) BlueSource.NONE else BlueSource.GENERATED_CONFIRMED,
+                digit3PlayType = digit3Play
             )
             try {
                 PredictionRules.validate(draft)
@@ -1646,8 +1689,16 @@ class LotteryViewModel @JvmOverloads constructor(
         val selected = _uiState.value.shrinkSelectedBalls.toList()
         val type = _uiState.value.currentType
         val config = _uiState.value.shrinkConfig
-        val minCount = if (type == LotteryType.KL8) config.kl8PlayType.pickCount else type.redCount
-        val titleText = if (type == LotteryType.KL8) "快乐8[${config.kl8PlayType.title}]" else type.title
+        val minCount = when {
+            type == LotteryType.KL8 -> config.kl8PlayType.pickCount
+            type.isDigit3Type && config.digit3PlayType == Digit3PlayType.GROUP_3 -> 2
+            else -> type.redCount
+        }
+        val titleText = when {
+            type == LotteryType.KL8 -> "快乐8[${config.kl8PlayType.title}]"
+            type.isDigit3Type -> "${type.title}[${config.digit3PlayType.title}]"
+            else -> type.title
+        }
         val maxCount = when {
             type == LotteryType.KL8 -> 14
             type.isDigitType -> 10
@@ -1701,11 +1752,16 @@ class LotteryViewModel @JvmOverloads constructor(
             LotteryType.DLT -> (1..12).shuffled().take(2).sorted()
             LotteryType.KL8, LotteryType.FC3D, LotteryType.PL3, LotteryType.PL5 -> emptyList()
         }
-        val playSuffix = if (type == LotteryType.KL8) "[${_uiState.value.shrinkConfig.kl8PlayType.title}]" else ""
+        val playSuffix = when {
+            type == LotteryType.KL8 -> "[${_uiState.value.shrinkConfig.kl8PlayType.title}]"
+            type.isDigit3Type -> "[${_uiState.value.shrinkConfig.digit3PlayType.title}]"
+            else -> ""
+        }
         val strategy = "复式缩水$playSuffix[" + _uiState.value.shrinkConfig.wheelMode.title + "]"
         savePredictionRecord(redBalls = reds, blueBalls = blueList, strategy = strategy,
             kind = PredictionKind.SINGLE, playType = if (type == LotteryType.KL8) _uiState.value.shrinkConfig.kl8PlayType else null,
-            blueSource = if (blueList.isEmpty()) BlueSource.NONE else BlueSource.GENERATED_CONFIRMED)
+            blueSource = if (blueList.isEmpty()) BlueSource.NONE else BlueSource.GENERATED_CONFIRMED,
+            digit3PlayType = if (type.isDigit3Type) _uiState.value.shrinkConfig.digit3PlayType else null)
     }
 
     // ==================== 全景网格走势图控制 ====================

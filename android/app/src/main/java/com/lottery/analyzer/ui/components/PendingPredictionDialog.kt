@@ -35,8 +35,11 @@ fun PendingPredictionDialog(
                     enabled = !state.isSavingPrediction)
                 Text("期号仅为本地递增建议；跨年、休市或数据较旧时请按官方公告填写。")
                 drafts.forEachIndexed { index, draft ->
-                    Text("${index + 1}. ${draft.kind.title}${draft.kl8PlayType?.let { " · ${it.title}" }.orEmpty()}")
-                    Text("红球：${draft.redBalls.joinToString(" ")}")
+                    val playTag = draft.kl8PlayType?.let { " · ${it.title}" }
+                        ?: draft.digit3PlayType?.let { " · ${it.title}" }.orEmpty()
+                    Text("${index + 1}. ${draft.kind.title}$playTag")
+                    val formattedReds = draft.digit3PlayType?.formatBalls(draft.redBalls) ?: draft.redBalls.joinToString(" ")
+                    Text("红球：$formattedReds")
                     if (draft.blueBalls.isNotEmpty()) Text("蓝球：${draft.blueBalls.joinToString(" ")}（${draft.blueSource.title}）")
                     if (draft.kind == PredictionKind.REFERENCE) Text("参考池只比对命中，不作为单注判断中奖。")
                     if (draft.kind == PredictionKind.COMPOUND) Text("复式池需展开为单注核验，此处仅记录命中。")

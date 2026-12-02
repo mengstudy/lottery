@@ -302,8 +302,10 @@ private fun SinglePredictionItem(
                     color = RedDark
                 )
                 Spacer(modifier = Modifier.width(6.dp))
+                val playBadge = record.kl8PlayType?.title ?: record.digit3PlayType?.title
+                val playPrefix = if (playBadge != null) "[$playBadge] " else ""
                 Text(
-                    text = "${record.kind.title} · ${record.strategy}",
+                    text = "${record.kind.title} · $playPrefix${record.strategy}",
                     fontSize = 10.sp,
                     color = BluePrimary,
                     maxLines = 1,
@@ -341,23 +343,44 @@ private fun SinglePredictionItem(
         Spacer(modifier = Modifier.height(4.dp))
 
         // 第二行：预测号码展示（命中的球带金色高亮边框和对勾标识，紧凑 24dp）
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            record.redBalls.forEach { ball ->
-                val isHit = isDrawn && ball in hitRedSet
-                LotteryBall(
-                    number = ball,
-                    style = BallStyle.RED,
-                    size = 24.dp,
-                    fontSize = 11,
-                    isHeartSelected = isHit,
-                    badgeText = if (isHit) "✓" else null,
-                    badgeBgColor = Color(0xFF16A34A)
+        val digit3Play = record.digit3PlayType
+        val isTagStyle = digit3Play != null && !digit3Play.usesThreeDigitPool &&
+            digit3Play != com.lottery.analyzer.data.model.Digit3PlayType.ONE_D &&
+            digit3Play != com.lottery.analyzer.data.model.Digit3PlayType.TWO_D &&
+            digit3Play != com.lottery.analyzer.data.model.Digit3PlayType.GUESS_1D &&
+            digit3Play != com.lottery.analyzer.data.model.Digit3PlayType.GUESS_2D
+        if (isTagStyle && digit3Play != null) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (result.isWon) Color(0xFFDCFCE7) else Color(0xFFF1F5F9))
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = digit3Play.formatBalls(record.redBalls),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (result.isWon) Color(0xFF166534) else TextPrimary
                 )
             }
+        } else {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                record.redBalls.forEach { ball ->
+                    val isHit = isDrawn && ball >= 0 && ball in hitRedSet
+                    LotteryBall(
+                        number = ball,
+                        style = BallStyle.RED,
+                        size = 24.dp,
+                        fontSize = 11,
+                        isHeartSelected = isHit,
+                        badgeText = if (isHit) "✓" else null,
+                        badgeBgColor = Color(0xFF16A34A)
+                    )
+                }
 
             if (record.blueBalls.isNotEmpty()) {
                 Text(
@@ -380,6 +403,7 @@ private fun SinglePredictionItem(
                     )
                 }
             }
+        }
         }
 
         Spacer(modifier = Modifier.height(4.dp))

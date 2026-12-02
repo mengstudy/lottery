@@ -16,12 +16,21 @@ object PredictionRules {
     fun validate(draft: PredictionDraft) {
         val type = draft.lotteryType
         require(draft.redBalls.isNotEmpty()) { "请先选择红球" }
+        require(type == LotteryType.KL8 || draft.kl8PlayType == null) { "当前彩种不支持快乐8玩法" }
+        require(type.isDigit3Type || draft.digit3PlayType == null) { "当前彩种不支持3位数字玩法" }
+        if (type.isDigit3Type && draft.kind == PredictionKind.SINGLE && draft.digit3PlayType != null) {
+            require(draft.digit3PlayType in Digit3PlayType.availableFor(type)) { "${type.title}不支持${draft.digit3PlayType.title}玩法" }
+            require(draft.blueBalls.isEmpty()) { "${type.title}无蓝球" }
+            require(draft.digit3PlayType.matchesShape(draft.redBalls)) {
+                "单注号码形态不符合${draft.digit3PlayType.title}要求"
+            }
+            return
+        }
         require(draft.redBalls.all { it in type.redRange }) { "红球超出范围" }
         if (!type.allowDuplicateRed || draft.kind == PredictionKind.COMPOUND) {
             require(draft.redBalls.distinct().size == draft.redBalls.size) { "红球重复或超出范围" }
         }
         require(draft.blueBalls.distinct().size == draft.blueBalls.size && draft.blueBalls.all { it in 1..type.maxBlueNumber }) { "蓝球重复或超出范围" }
-        require(type == LotteryType.KL8 || draft.kl8PlayType == null) { "当前彩种不支持快乐8玩法" }
         when (draft.kind) {
             PredictionKind.SINGLE -> {
                 val expected = if (type == LotteryType.KL8) requireNotNull(draft.kl8PlayType) { "请选择快乐8玩法" }.pickCount else type.redCount
@@ -43,6 +52,6 @@ object PredictionRules {
 
     fun validate(record: PredictionRecord) {
         validateTarget(record.targetIssue)
-        validate(PredictionDraft(record.lotteryType, record.redBalls, record.blueBalls, record.strategy, record.kind, record.kl8PlayType, record.blueSource))
+        validate(PredictionDraft(record.lotteryType, record.redBalls, record.blueBalls, record.strategy, record.kind, record.kl8PlayType, record.blueSource, digit3PlayType = record.digit3PlayType))
     }
 }

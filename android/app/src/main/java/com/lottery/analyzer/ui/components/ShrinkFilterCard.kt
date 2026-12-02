@@ -106,7 +106,11 @@ fun ShrinkFilterCard(
 ) {
     val context = LocalContext.current
     var isFilterExpanded by remember { mutableStateOf(false) }
-    val targetMinBalls = if (lotteryType == LotteryType.KL8) config.kl8PlayType.pickCount else lotteryType.redCount
+    val targetMinBalls = when {
+        lotteryType == LotteryType.KL8 -> config.kl8PlayType.pickCount
+        lotteryType.isDigit3Type && config.digit3PlayType == com.lottery.analyzer.data.model.Digit3PlayType.GROUP_3 -> 2
+        else -> lotteryType.redCount
+    }
     val maxAllowedBalls = when {
         lotteryType == LotteryType.KL8 -> 14
         lotteryType.isDigitType -> 10
@@ -294,6 +298,59 @@ fun ShrinkFilterCard(
                                         onUpdateConfig(config.copy(kl8PlayType = play))
                                     }
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = play.title,
+                                    fontSize = 11.sp,
+                                    color = if (isSelected) Color.White else TextPrimary,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                )
+                            }
+                        }
+                    }
+                }
+                Divider(color = BorderLight, thickness = 0.6.dp)
+            }
+
+            // 福彩3D / 排列3 目标玩法切换 (直选 / 组选3 / 组选6)
+            if (lotteryType.isDigit3Type) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${lotteryType.title}目标玩法：",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = config.digit3PlayType.title,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF0284C7)
+                        )
+                    }
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        com.lottery.analyzer.data.model.Digit3PlayType.availableFor(lotteryType)
+                            .filter { it.usesThreeDigitPool }
+                            .forEach { play ->
+                            val isSelected = play == config.digit3PlayType
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(if (isSelected) Color(0xFF0284C7) else Color(0xFFF1F5F9))
+                                    .clickable {
+                                        onUpdateConfig(config.copy(digit3PlayType = play))
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = play.title,

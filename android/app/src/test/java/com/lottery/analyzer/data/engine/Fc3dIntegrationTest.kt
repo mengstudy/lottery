@@ -1,7 +1,11 @@
 package com.lottery.analyzer.data.engine
 
 import com.lottery.analyzer.data.ai.AiAnalysisFactsBuilder
+import com.lottery.analyzer.data.model.AiAnalysisMode
+import com.lottery.analyzer.data.model.AiConfig
+import com.lottery.analyzer.data.model.AiRecommendationRequest
 import com.lottery.analyzer.data.model.AiWindowOptions
+import com.lottery.analyzer.data.model.Digit3PlayType
 import com.lottery.analyzer.data.model.LotteryRecord
 import com.lottery.analyzer.data.model.LotteryType
 import com.lottery.analyzer.data.model.PredictionDraft
@@ -152,5 +156,121 @@ class Fc3dIntegrationTest {
         assertEquals("2026320", facts.analysis.issue)
         assertEquals(listOf(3, 7, 0), facts.analysis.redBalls)
         assertEquals(null, facts.windowContext)
+    }
+
+    @Test
+    fun digit3PlayTypeEnforcesStrictRulesVerificationGenerationAndCandidates() {
+        val drawGroup6 = LotteryRecord("2026320", "2026-11-30", listOf(3, 7, 0))
+        val drawGroup3 = LotteryRecord("2026318", "2026-11-28", listOf(2, 2, 6))
+
+        // 直选未按位命中时，即使数字集合相同也应判未中奖
+        val directWrongOrder = PredictionRecord(
+            lotteryType = LotteryType.FC3D,
+            targetIssue = "2026320",
+            redBalls = listOf(0, 3, 7),
+            strategy = "test",
+            createdAt = "",
+            kind = PredictionKind.SINGLE,
+            digit3PlayType = Digit3PlayType.DIRECT
+        )
+        val directRes = LotteryAnalysisEngine.verifyPrediction(directWrongOrder, drawGroup6)
+        assertFalse(directRes.isWon)
+        assertTrue(directRes.resultSummary.contains("直选未中奖"))
+
+        // 组选3 与 组选6 严格判奖
+        val g3Win = directWrongOrder.copy(targetIssue = "2026318", redBalls = listOf(2, 6, 2), digit3PlayType = Digit3PlayType.GROUP_3)
+        assertTrue(LotteryAnalysisEngine.verifyPrediction(g3Win, drawGroup3).isWon)
+        assertFalse(LotteryAnalysisEngine.verifyPrediction(g3Win, drawGroup6).isWon)
+
+        val g6Win = directWrongOrder.copy(digit3PlayType = Digit3PlayType.GROUP_6)
+        assertTrue(LotteryAnalysisEngine.verifyPrediction(g6Win, drawGroup6).isWon)
+        assertFalse(LotteryAnalysisEngine.verifyPrediction(g6Win, drawGroup3).isWon)
+
+        // 形态校验拦截
+        assertTrue(runCatching {
+            PredictionRules.validate(PredictionDraft(LotteryType.PL3, listOf(1, 2, 3), emptyList(), "test", PredictionKind.SINGLE, null, BlueSource.NONE, digit3PlayType = Digit3PlayType.GROUP_3))
+        }.isFailure)
+        assertTrue(runCatching {
+            PredictionRules.validate(PredictionDraft(LotteryType.PL3, listOf(2, 2, 6), emptyList(), "test", PredictionKind.SINGLE, null, BlueSource.NONE, digit3PlayType = Digit3PlayType.GROUP_6))
+        }.isFailure)
+
+        // 选号与缩水形态验证
+        repeat(20) {
+            val g3Bet = LotteryBetGenerator.generate(LotteryType.FC3D, null, Digit3PlayType.GROUP_3)
+            assertEquals(2, g3Bet.redBalls.distinct().size)
+            val g6Bet = LotteryBetGenerator.generate(LotteryType.PL3, null, Digit3PlayType.GROUP_6)
+            assertEquals(3, g6Bet.redBalls.distinct().size)
+        }
+        val g3Shrink = LotteryShrinkEngine.executeShrink(listOf(1, 2), LotteryType.FC3D, ShrinkFilterConfig(digit3PlayType = Digit3PlayType.GROUP_3))
+        assertEquals(2, g3Shrink.originalTotalBets)
+
+        // AI 候选池形态约束验证
+        val analysis = LotteryAnalysisEngine.analyze(drawGroup6, null, LotteryType.FC3D)
+        val reqG3 = AiRecommendationRequest(AiConfig(), LotteryType.FC3D, analysis, "2026321", AiAnalysisMode.FULL_RECOMMEND, emptySet(), betCount = 3, digit3PlayType = Digit3PlayType.GROUP_3)
+        val poolG3 = CandidatePoolEngine.generate(reqG3, 12, 42L)
+        assertTrue(poolG3.candidates.all { it.reds.distinct().size == 2 })
+
+        val reqG6 = reqG3.copy(digit3PlayType = Digit3PlayType.GROUP_6)
+        val poolG6 = CandidatePoolEngine.generate(reqG6, 12, 42L)
+        assertTrue(poolG6.candidates.all { it.reds.distinct().size == 3 })
+    }
+
+    @Test
+    fun allFc3dExtendedPlayTypesVerifyGenerateAndValidateCorrectly() {
+        val draw370 = LotteryRecord("2026320", "2026-11-30", listOf(3, 7, 0)) // 和10, 组六
+        val draw226 = LotteryRecord("2026318", "2026-11-28", listOf(2, 2, 6)) // 和10, 组三, 全偶
+        val draw888 = LotteryRecord("2026310", "2026-11-20", listOf(8, 8, 8)) // 和24(大), 豹子, 全偶
+        val draw456 = LotteryRecord("2026311", "2026-11-21", listOf(4, 5, 6)) // 拖拉机
+
+        fun verify(play: Digit3PlayType, reds: List<Int>, draw: LotteryRecord) =
+            LotteryAnalysisEngine.verifyPrediction(
+                PredictionRecord(lotteryType = LotteryType.FC3D, targetIssue = draw.issue, redBalls = reds, strategy = "t", createdAt = "", kind = PredictionKind.SINGLE, digit3PlayType = play),
+                draw
+            )
+
+        // 通选
+        assertTrue(verify(Digit3PlayType.TONG_XUAN, listOf(3, 7, 0), draw370).resultSummary.contains("470元"))
+        assertTrue(verify(Digit3PlayType.TONG_XUAN, listOf(3, 7, 9), draw370).resultSummary.contains("21元"))
+        assertFalse(verify(Digit3PlayType.TONG_XUAN, listOf(3, 9, 9), draw370).isWon)
+
+        // 和数
+        assertTrue(verify(Digit3PlayType.SUM, listOf(10), draw370).resultSummary.contains("16元"))
+        assertTrue(verify(Digit3PlayType.SUM, listOf(24), draw888).resultSummary.contains("104元"))
+        assertFalse(verify(Digit3PlayType.SUM, listOf(11), draw370).isWon)
+
+        // 包选3 / 包选6
+        assertTrue(verify(Digit3PlayType.BAO_XUAN_3, listOf(2, 2, 6), draw226).resultSummary.contains("693元"))
+        assertTrue(verify(Digit3PlayType.BAO_XUAN_3, listOf(2, 6, 2), draw226).resultSummary.contains("173元"))
+        assertTrue(verify(Digit3PlayType.BAO_XUAN_6, listOf(3, 7, 0), draw370).resultSummary.contains("606元"))
+        assertTrue(verify(Digit3PlayType.BAO_XUAN_6, listOf(0, 3, 7), draw370).resultSummary.contains("86元"))
+
+        // 1D / 猜1D / 2D / 猜2D
+        assertTrue(verify(Digit3PlayType.ONE_D, listOf(-1, 7, -1), draw370).resultSummary.contains("10元"))
+        assertFalse(verify(Digit3PlayType.ONE_D, listOf(7, -1, -1), draw370).isWon)
+        assertTrue(verify(Digit3PlayType.GUESS_1D, listOf(2), draw226).resultSummary.contains("12元"))
+        assertTrue(verify(Digit3PlayType.GUESS_1D, listOf(8), draw888).resultSummary.contains("230元"))
+        assertTrue(verify(Digit3PlayType.TWO_D, listOf(3, -1, 0), draw370).resultSummary.contains("104元"))
+        assertTrue(verify(Digit3PlayType.GUESS_2D, listOf(2, 2), draw226).resultSummary.contains("37元"))
+        assertTrue(verify(Digit3PlayType.GUESS_2D, listOf(0, 7), draw370).resultSummary.contains("19元"))
+
+        // 猜大小 / 猜三同 / 拖拉机 / 猜奇偶
+        assertTrue(verify(Digit3PlayType.GUESS_BIG_SMALL, listOf(1), draw888).resultSummary.contains("6元"))
+        assertFalse(verify(Digit3PlayType.GUESS_BIG_SMALL, listOf(1), draw370).isWon)
+        assertTrue(verify(Digit3PlayType.GUESS_THREE_SAME, listOf(1), draw888).resultSummary.contains("104元"))
+        assertTrue(verify(Digit3PlayType.TRACTOR, listOf(1), draw456).resultSummary.contains("65元"))
+        assertFalse(verify(Digit3PlayType.TRACTOR, listOf(1), draw370).isWon)
+        assertTrue(verify(Digit3PlayType.GUESS_ODD_EVEN, listOf(0), draw226).resultSummary.contains("8元"))
+        assertFalse(verify(Digit3PlayType.GUESS_ODD_EVEN, listOf(1), draw226).isWon)
+
+        // 全 15 种玩法均可生成合法单注、通过规则校验且 CandidatePoolEngine 可正常产出候选
+        val analysis = LotteryAnalysisEngine.analyze(draw370, null, LotteryType.FC3D)
+        for (play in Digit3PlayType.availableFor(LotteryType.FC3D)) {
+            val bet = LotteryBetGenerator.generate(LotteryType.FC3D, analysis, play)
+            assertTrue("Generated bet invalid for $play", play.matchesShape(bet.redBalls))
+            PredictionRules.validate(PredictionDraft(LotteryType.FC3D, bet.redBalls, emptyList(), "test", PredictionKind.SINGLE, null, BlueSource.NONE, digit3PlayType = play))
+            val req = AiRecommendationRequest(AiConfig(), LotteryType.FC3D, analysis, "2026321", AiAnalysisMode.FULL_RECOMMEND, emptySet(), betCount = 3, digit3PlayType = play)
+            val pool = CandidatePoolEngine.generate(req, 12, 42L)
+            assertTrue("Empty candidate pool for $play", pool.candidates.isNotEmpty())
+        }
     }
 }

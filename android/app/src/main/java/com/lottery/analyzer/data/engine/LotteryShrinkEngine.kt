@@ -34,9 +34,17 @@ object LotteryShrinkEngine {
         val startTime = System.currentTimeMillis()
         val distinctPool = selectedBalls.distinct().sorted()
 
-        // 快乐8根据玩法配置动态取码(选一至选十)，双色球取 6 码，大乐透取 5 码
-        val k = if (type == LotteryType.KL8) config.kl8PlayType.pickCount else type.redCount
-        val titleText = if (type == LotteryType.KL8) "快乐8[${config.kl8PlayType.title}]" else type.title
+        // 快乐8根据玩法配置动态取码(选一至选十)，组选3至少需2码，其它彩种按红球数
+        val k = when {
+            type == LotteryType.KL8 -> config.kl8PlayType.pickCount
+            type.isDigit3Type && config.digit3PlayType == com.lottery.analyzer.data.model.Digit3PlayType.GROUP_3 -> 2
+            else -> type.redCount
+        }
+        val titleText = when {
+            type == LotteryType.KL8 -> "快乐8[${config.kl8PlayType.title}]"
+            type.isDigit3Type -> "${type.title}[${config.digit3PlayType.title}]"
+            else -> type.title
+        }
 
         // 1. 底池最少选号数校验
         if (distinctPool.size < k) {
@@ -79,7 +87,21 @@ object LotteryShrinkEngine {
         }
 
         // 3. 生成全复式注数组合 (支持协同取消)
-        val allCombinations = generateCombinations(distinctPool, k, checkCancellation)
+        val allCombinations = if (type.isDigit3Type && config.digit3PlayType == com.lottery.analyzer.data.model.Digit3PlayType.GROUP_3) {
+            buildList {
+                for (i in distinctPool.indices) {
+                    for (j in i + 1 until distinctPool.size) {
+                        checkCancellation?.invoke()
+                        val a = distinctPool[i]
+                        val b = distinctPool[j]
+                        add(listOf(a, a, b))
+                        add(listOf(a, b, b))
+                    }
+                }
+            }
+        } else {
+            generateCombinations(distinctPool, k, checkCancellation)
+        }
         val originalTotal = allCombinations.size
 
         // 4. 多维度形态条件过滤

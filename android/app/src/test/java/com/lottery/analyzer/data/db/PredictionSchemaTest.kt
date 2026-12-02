@@ -25,7 +25,7 @@ class PredictionSchemaTest {
             val after=sql.query("SELECT * FROM collected_batches").single()
             assertEquals(before,after.filterKeys{it in before.keys})
             assertNull(after["baseline_seed"]);assertNull(after["evaluation_protocol"])
-            assertEquals("4",sql.query("PRAGMA user_version").single()["user_version"])
+            assertEquals(PredictionSchema.VERSION.toString(), sql.query("PRAGMA user_version").single()["user_version"])
             assertTrue(sql.query("SELECT * FROM archive_evaluations").isEmpty())
             val version=sql.query("SELECT version FROM archive_source_versions").single()["version"]!!.toInt()
             sql.execute("UPDATE collected_batches SET evaluation_protocol='eval-v1'")

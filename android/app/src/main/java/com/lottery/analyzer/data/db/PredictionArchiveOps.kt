@@ -1,5 +1,6 @@
 package com.lottery.analyzer.data.db
 
+import com.lottery.analyzer.data.model.Digit3PlayType
 import com.lottery.analyzer.data.model.LotteryType
 import com.lottery.analyzer.data.model.PredictionRecord
 
@@ -13,19 +14,23 @@ object PredictionArchiveOps {
      * 若存在重复，抛出 IllegalArgumentException 阻止写入。
      */
     fun assertNoDuplicate(sql: ArchiveSql, record: PredictionRecord) {
-        val targetReds = record.redBalls.sorted()
+        val keepOrder = record.lotteryType.keepRedOrder && record.digit3PlayType?.isOrderInsensitive != true
+        val targetReds = if (keepOrder) record.redBalls else record.redBalls.sorted()
         val targetBlues = record.blueBalls.sorted()
         val targetPlay = record.kl8PlayType?.name
+        val targetDigit3Play = record.digit3PlayType?.name
 
         val existing = sql.query(
-            "SELECT red_balls, blue_balls, kl8_play_type FROM user_predictions WHERE quarantined = 0 AND lottery_type = ? AND target_issue = ?",
+            "SELECT red_balls, blue_balls, kl8_play_type, digit3_play_type FROM user_predictions WHERE quarantined = 0 AND lottery_type = ? AND target_issue = ?",
             listOf(record.lotteryType.name, record.targetIssue)
         )
         val duplicated = existing.any { row ->
-            val reds = parseBalls(row["red_balls"]).sorted()
+            val rawReds = parseBalls(row["red_balls"])
+            val reds = if (keepOrder) rawReds else rawReds.sorted()
             val blues = parseBalls(row["blue_balls"]).sorted()
             val play = row["kl8_play_type"]
-            reds == targetReds && blues == targetBlues && play == targetPlay
+            val digit3Play = row["digit3_play_type"]
+            reds == targetReds && blues == targetBlues && play == targetPlay && digit3Play == targetDigit3Play
         }
         if (duplicated) {
             throw IllegalArgumentException("第 ${record.targetIssue} 期已存在相同号码方案，请勿重复保存")

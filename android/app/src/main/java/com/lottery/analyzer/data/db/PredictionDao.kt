@@ -22,8 +22,9 @@ class PredictionDao(private val context: Context) {
      */
     fun insert(record: PredictionRecord): Long {
         PredictionRules.validate(record)
+        val keepOrder = record.lotteryType.keepRedOrder && record.digit3PlayType?.isOrderInsensitive != true
         val normalized = record.copy(
-            redBalls = record.redBalls.sorted(),
+            redBalls = if (keepOrder) record.redBalls else record.redBalls.sorted(),
             blueBalls = record.blueBalls.sorted()
         )
         val db = getDb()
@@ -45,6 +46,7 @@ class PredictionDao(private val context: Context) {
                 put("blue_source", normalized.blueSource.name)
                 put("created_at_epoch", normalized.createdAtEpoch)
                 put("archive_entry_id", entryId)
+                put("digit3_play_type", normalized.digit3PlayType?.name)
             }
             val id = db.insertOrThrow("user_predictions", null, cv)
             db.execSQL("UPDATE recommendation_entries SET prediction_id=? WHERE id=?", arrayOf(id, entryId))
@@ -176,7 +178,15 @@ class PredictionDao(private val context: Context) {
         val note = cursor.getString(cursor.getColumnIndexOrThrow("note")) ?: ""
         val redBalls = redStr.split(",").map { it.trim().toInt() }
         val blueBalls = if (blueStr.isBlank()) emptyList() else blueStr.split(",").map { it.trim().toInt() }
-        require(redBalls.isNotEmpty() && (lotteryType.allowDuplicateRed || redBalls.distinct().size == redBalls.size) && redBalls.all { it in lotteryType.redRange }) { "损坏红球数据" }
+        val digit3Play = cursor.getColumnIndex("digit3_play_type").takeIf { it >= 0 }?.let { idx ->
+            cursor.getString(idx)?.let { runCatching { Digit3PlayType.valueOf(it) }.getOrNull() }
+        }
+        val validReds = if (digit3Play != null && lotteryType.isDigit3Type) {
+            digit3Play.matchesShape(redBalls)
+        } else {
+            redBalls.isNotEmpty() && (lotteryType.allowDuplicateRed || redBalls.distinct().size == redBalls.size) && redBalls.all { it in lotteryType.redRange }
+        }
+        require(validReds) { "损坏红球数据" }
         require(blueBalls.distinct().size == blueBalls.size && blueBalls.all { it in 1..lotteryType.maxBlueNumber }) { "损坏蓝球数据" }
         return PredictionRecord(
             id = id,
@@ -191,7 +201,8 @@ class PredictionDao(private val context: Context) {
             kl8PlayType = cursor.getString(cursor.getColumnIndexOrThrow("kl8_play_type"))?.let(Kl8PlayType::valueOf),
             blueSource = BlueSource.valueOf(cursor.getString(cursor.getColumnIndexOrThrow("blue_source"))),
             createdAtEpoch = cursor.getLong(cursor.getColumnIndexOrThrow("created_at_epoch")),
-            archiveEntryId = cursor.getString(cursor.getColumnIndexOrThrow("archive_entry_id"))
+            archiveEntryId = cursor.getString(cursor.getColumnIndexOrThrow("archive_entry_id")),
+            digit3PlayType = digit3Play
         )
     }
 }

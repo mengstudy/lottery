@@ -96,9 +96,11 @@ fun AiLotteryWorkstationCard(
     otherBallSet: Set<Int> = emptySet(),
     otherBets: List<List<Int>> = emptyList(),
     kl8PlayType: Kl8PlayType = Kl8PlayType.XUAN_TEN,
+    digit3PlayType: com.lottery.analyzer.data.model.Digit3PlayType = com.lottery.analyzer.data.model.Digit3PlayType.DIRECT,
     windowOptions: AiWindowOptions = AiWindowOptions(),
     onWindowOptionsChange: (AiWindowOptions) -> Unit = {},
     onKl8PlayTypeChange: ((Kl8PlayType) -> Unit)? = null,
+    onDigit3PlayTypeChange: ((com.lottery.analyzer.data.model.Digit3PlayType) -> Unit)? = null,
     onOpenSettings: () -> Unit,
     onRunAnalysis: (mode: AiAnalysisMode, count: Int) -> Unit,
     onSaveBetToPrediction: (index: Int) -> Unit,
@@ -293,6 +295,73 @@ fun AiLotteryWorkstationCard(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color(0xFFFFFBEB))
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+
+                Divider(color = BorderLight, thickness = 0.6.dp)
+            }
+
+            // 福彩3D / 排列3 玩法选择切换 (直选 / 组选3 / 组选6)
+            if (lotteryType.isDigit3Type) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${lotteryType.title}玩法选择：",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = digit3PlayType.title,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PurplePrimary
+                        )
+                    }
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        com.lottery.analyzer.data.model.Digit3PlayType.availableFor(lotteryType).forEach { play ->
+                            val isSelected = play == digit3PlayType
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isSelected) PurplePrimary else Color(0xFFF1F5F9))
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (isSelected) PurplePrimary else Color(0xFFE2E8F0),
+                                        shape = RoundedCornerShape(8.dp)
+                                    )
+                                    .clickable { onDigit3PlayTypeChange?.invoke(play) }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = play.title,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) Color.White else TextPrimary
+                                )
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = "💡 ${digit3PlayType.title}：${digit3PlayType.desc}",
+                        fontSize = 11.sp,
+                        color = PurplePrimary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFFF5F3FF))
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -789,28 +858,50 @@ fun AiLotteryWorkstationCard(
                                     }
 
                                     // 号码球展示
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        redBalls.forEach { num ->
-                                            LotteryBall(
-                                                number = num,
-                                                style = BallStyle.RED,
-                                                size = 30.dp,
-                                                fontSize = 13
+                                    val digit3Play = aiResult.digit3PlayType
+                                    val isTagStyle = digit3Play != null && !digit3Play.usesThreeDigitPool &&
+                                        digit3Play != com.lottery.analyzer.data.model.Digit3PlayType.ONE_D &&
+                                        digit3Play != com.lottery.analyzer.data.model.Digit3PlayType.TWO_D &&
+                                        digit3Play != com.lottery.analyzer.data.model.Digit3PlayType.GUESS_1D &&
+                                        digit3Play != com.lottery.analyzer.data.model.Digit3PlayType.GUESS_2D
+                                    if (isTagStyle && digit3Play != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(PurpleLight)
+                                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                        ) {
+                                            Text(
+                                                text = digit3Play.formatBalls(redBalls),
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = PurplePrimary
                                             )
                                         }
-                                        if (blueBalls.isNotEmpty()) {
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            blueBalls.forEach { num ->
+                                    } else {
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            redBalls.forEach { num ->
                                                 LotteryBall(
                                                     number = num,
-                                                    style = BallStyle.BLUE,
+                                                    style = BallStyle.RED,
                                                     size = 30.dp,
                                                     fontSize = 13
                                                 )
+                                            }
+                                            if (blueBalls.isNotEmpty()) {
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                blueBalls.forEach { num ->
+                                                    LotteryBall(
+                                                        number = num,
+                                                        style = BallStyle.BLUE,
+                                                        size = 30.dp,
+                                                        fontSize = 13
+                                                    )
+                                                }
                                             }
                                         }
                                     }

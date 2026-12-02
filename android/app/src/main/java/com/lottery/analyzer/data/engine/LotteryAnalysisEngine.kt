@@ -253,7 +253,7 @@ object LotteryAnalysisEngine {
 
         val draft = com.lottery.analyzer.data.model.PredictionDraft(
             prediction.lotteryType, prediction.redBalls, prediction.blueBalls, prediction.strategy,
-            prediction.kind, prediction.kl8PlayType, prediction.blueSource
+            prediction.kind, prediction.kl8PlayType, prediction.blueSource, digit3PlayType = prediction.digit3PlayType
         )
         val invalid = runCatching { com.lottery.analyzer.data.model.PredictionRules.validate(draft) }.exceptionOrNull()
         if (prediction.kind != com.lottery.analyzer.data.model.PredictionKind.SINGLE || invalid != null) {
@@ -381,14 +381,147 @@ object LotteryAnalysisEngine {
             LotteryType.FC3D, LotteryType.PL3 -> {
                 val predReds = prediction.redBalls
                 val actualReds = actualDraw.redBalls
-                val positionalHits = predReds.zip(actualReds).count { (a, b) -> a == b }
-                val isGroupMatch = predReds.sorted() == actualReds.sorted()
+                val positionalHits = predReds.size.let { if (it == 3 && actualReds.size == 3) predReds.zip(actualReds).count { (a, b) -> a == b } else 0 }
+                val isGroupMatch = predReds.size == 3 && predReds.sorted() == actualReds.sorted()
                 val distinctActual = actualReds.distinct().size
-                when {
-                    positionalHits == 3 -> { summary = "🎉 直选全中！(单注1040元)"; isWon = true }
-                    isGroupMatch && distinctActual == 2 -> { summary = "🎉 组选3中奖！(单注346元)"; isWon = true }
-                    isGroupMatch && distinctActual == 3 -> { summary = "🎉 组选6中奖！(单注173元)"; isWon = true }
-                    else -> summary = "未中奖 (按位命中 $positionalHits 个，包含 ${predReds.count { it in actualRedSet }} 个数字)"
+                val actualSum = actualReds.sum()
+                val matchCount = predReds.count { it >= 0 && it in actualRedSet }
+                when (prediction.digit3PlayType) {
+                    com.lottery.analyzer.data.model.Digit3PlayType.DIRECT -> {
+                        if (positionalHits == 3) {
+                            summary = "🎉 直选全中！(单注1040元)"; isWon = true
+                        } else {
+                            summary = "直选未中奖 (按位命中 $positionalHits 个，包含 $matchCount 个数字)"
+                        }
+                    }
+                    com.lottery.analyzer.data.model.Digit3PlayType.GROUP_3 -> {
+                        if (isGroupMatch && distinctActual == 2) {
+                            summary = "🎉 组选3中奖！(单注346元)"; isWon = true
+                        } else {
+                            summary = "组选3未中奖 (开奖为${drawShapeLabel(distinctActual)}，匹配 $matchCount 个数字)"
+                        }
+                    }
+                    com.lottery.analyzer.data.model.Digit3PlayType.GROUP_6 -> {
+                        if (isGroupMatch && distinctActual == 3) {
+                            summary = "🎉 组选6中奖！(单注173元)"; isWon = true
+                        } else {
+                            summary = "组选6未中奖 (开奖为${drawShapeLabel(distinctActual)}，匹配 $matchCount 个数字)"
+                        }
+                    }
+                    com.lottery.analyzer.data.model.Digit3PlayType.TONG_XUAN -> when (positionalHits) {
+                        3 -> { summary = "🎉 通选1中奖！(单注470元)"; isWon = true }
+                        2 -> { summary = "✨ 通选2中奖！(按位中2位，单注21元)"; isWon = true }
+                        else -> summary = "通选未中奖 (按位命中 $positionalHits 位)"
+                    }
+                    com.lottery.analyzer.data.model.Digit3PlayType.SUM -> {
+                        val pickedSum = predReds.firstOrNull() ?: -1
+                        if (pickedSum == actualSum) {
+                            val prize = fc3dSumPrize(actualSum)
+                            summary = "🎉 和数中奖！(和值 $actualSum，单注${prize}元)"; isWon = true
+                        } else {
+                            summary = "和数未中奖 (预测和值 $pickedSum，开奖和值 $actualSum)"
+                        }
+                    }
+                    com.lottery.analyzer.data.model.Digit3PlayType.BAO_XUAN_3 -> when {
+                        distinctActual == 2 && positionalHits == 3 -> { summary = "🎉 包选3全中！(单注693元)"; isWon = true }
+                        distinctActual == 2 && isGroupMatch -> { summary = "✨ 包选3组中！(单注173元)"; isWon = true }
+                        else -> summary = "包选3未中奖 (开奖为${drawShapeLabel(distinctActual)})"
+                    }
+                    com.lottery.analyzer.data.model.Digit3PlayType.BAO_XUAN_6 -> when {
+                        distinctActual == 3 && positionalHits == 3 -> { summary = "🎉 包选6全中！(单注606元)"; isWon = true }
+                        distinctActual == 3 && isGroupMatch -> { summary = "✨ 包选6组中！(单注86元)"; isWon = true }
+                        else -> summary = "包选6未中奖 (开奖为${drawShapeLabel(distinctActual)})"
+                    }
+                    com.lottery.analyzer.data.model.Digit3PlayType.ONE_D -> {
+                        val hit = predReds.size == 3 && actualReds.size == 3 &&
+                            predReds.indices.any { idx -> predReds[idx] in 0..9 && predReds[idx] == actualReds[idx] }
+                        if (hit) {
+                            summary = "🎉 1D猜中！(单注10元)"; isWon = true
+                        } else {
+                            summary = "1D未中奖"
+                        }
+                    }
+                    com.lottery.analyzer.data.model.Digit3PlayType.GUESS_1D -> {
+                        val d = predReds.firstOrNull() ?: -1
+                        val count = actualReds.count { it == d }
+                        when (count) {
+                            1 -> { summary = "✨ 猜1D中1个！(单注2元)"; isWon = true }
+                            2 -> { summary = "🎉 猜1D中2个！(单注12元)"; isWon = true }
+                            3 -> { summary = "🎉 猜1D中3个！(单注230元)"; isWon = true }
+                            else -> summary = "猜1D未中奖 (数字 $d 未开出)"
+                        }
+                    }
+                    com.lottery.analyzer.data.model.Digit3PlayType.TWO_D -> {
+                        val hit = predReds.size == 3 && actualReds.size == 3 &&
+                            predReds.indices.filter { predReds[it] in 0..9 }.let { idxs ->
+                                idxs.size == 2 && idxs.all { predReds[it] == actualReds[it] }
+                            }
+                        if (hit) {
+                            summary = "🎉 2D猜中！(单注104元)"; isWon = true
+                        } else {
+                            summary = "2D未中奖"
+                        }
+                    }
+                    com.lottery.analyzer.data.model.Digit3PlayType.GUESS_2D -> {
+                        if (predReds.size == 2) {
+                            val (d1, d2) = predReds
+                            if (d1 == d2) {
+                                if (actualReds.count { it == d1 } >= 2) {
+                                    summary = "🎉 猜2D两同号中奖！(单注37元)"; isWon = true
+                                } else {
+                                    summary = "猜2D两同号未中奖"
+                                }
+                            } else {
+                                if (d1 in actualReds && d2 in actualReds) {
+                                    summary = "✨ 猜2D两不同号中奖！(单注19元)"; isWon = true
+                                } else {
+                                    summary = "猜2D两不同号未中奖"
+                                }
+                            }
+                        } else summary = "猜2D记录无效"
+                    }
+                    com.lottery.analyzer.data.model.Digit3PlayType.GUESS_BIG_SMALL -> {
+                        val pickBig = predReds.firstOrNull() == 1
+                        val hit = (pickBig && actualSum in 19..27) || (!pickBig && actualSum in 0..8)
+                        if (hit) {
+                            summary = "🎉 猜大小中奖！(和值$actualSum，单注6元)"; isWon = true
+                        } else {
+                            summary = "猜大小未中奖 (开奖和值 $actualSum)"
+                        }
+                    }
+                    com.lottery.analyzer.data.model.Digit3PlayType.GUESS_THREE_SAME -> {
+                        if (distinctActual == 1) {
+                            summary = "🎉 猜三同中奖！(豹子${actualReds.joinToString("")}，单注104元)"; isWon = true
+                        } else {
+                            summary = "猜三同未中奖 (开奖非豹子)"
+                        }
+                    }
+                    com.lottery.analyzer.data.model.Digit3PlayType.TRACTOR -> {
+                        val isTractor = actualReds.size == 3 && (
+                            (actualReds[1] - actualReds[0] == 1 && actualReds[2] - actualReds[1] == 1) ||
+                                (actualReds[0] - actualReds[1] == 1 && actualReds[1] - actualReds[2] == 1)
+                            )
+                        if (isTractor) {
+                            summary = "🎉 拖拉机中奖！(顺子${actualReds.joinToString("")}，单注65元)"; isWon = true
+                        } else {
+                            summary = "拖拉机未中奖 (开奖非连续顺子)"
+                        }
+                    }
+                    com.lottery.analyzer.data.model.Digit3PlayType.GUESS_ODD_EVEN -> {
+                        val pickOdd = predReds.firstOrNull() == 1
+                        val hit = (pickOdd && actualReds.all { it % 2 != 0 }) || (!pickOdd && actualReds.all { it % 2 == 0 })
+                        if (hit) {
+                            summary = "🎉 猜奇偶中奖！(单注8元)"; isWon = true
+                        } else {
+                            summary = "猜奇偶未中奖"
+                        }
+                    }
+                    null -> when {
+                        positionalHits == 3 -> { summary = "🎉 直选全中！(单注1040元)"; isWon = true }
+                        isGroupMatch && distinctActual == 2 -> { summary = "🎉 组选3中奖！(单注346元)"; isWon = true }
+                        isGroupMatch && distinctActual == 3 -> { summary = "🎉 组选6中奖！(单注173元)"; isWon = true }
+                        else -> summary = "未中奖 (按位命中 $positionalHits 个，包含 $matchCount 个数字)"
+                    }
                 }
             }
             LotteryType.PL5 -> {
@@ -413,5 +546,29 @@ object LotteryAnalysisEngine {
             resultSummary = summary,
             isWon = isWon
         )
+    }
+
+    private fun drawShapeLabel(distinctCount: Int): String = when (distinctCount) {
+        1 -> "豹子"
+        2 -> "组三"
+        else -> "组六"
+    }
+
+    private fun fc3dSumPrize(sum: Int): Int = when (sum) {
+        0, 27 -> 1040
+        1, 26 -> 345
+        2, 25 -> 172
+        3, 24 -> 104
+        4, 23 -> 69
+        5, 22 -> 49
+        6, 21 -> 37
+        7, 20 -> 29
+        8, 19 -> 23
+        9, 18 -> 19
+        10, 17 -> 16
+        11, 16 -> 15
+        12, 15 -> 15
+        13, 14 -> 14
+        else -> 0
     }
 }

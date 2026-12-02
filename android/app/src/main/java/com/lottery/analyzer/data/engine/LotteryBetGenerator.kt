@@ -3,7 +3,11 @@ package com.lottery.analyzer.data.engine
 import com.lottery.analyzer.data.model.*
 
 object LotteryBetGenerator {
-    fun generate(type: LotteryType, analysis: IssueAnalysis?): GeneratedLotteryBet {
+    fun generate(
+        type: LotteryType,
+        analysis: IssueAnalysis?,
+        digit3PlayType: Digit3PlayType = Digit3PlayType.DIRECT
+    ): GeneratedLotteryBet {
         val matching = analysis?.takeIf { it.lotteryType == type }
         val hotPool = (matching?.hotNumbers ?: emptyList()).shuffled()
         val warmPool = (matching?.warmNumbers ?: emptyList()).shuffled()
@@ -28,7 +32,65 @@ object LotteryBetGenerator {
                 pickedReds.addAll(warmPool.take(3))
                 pickedReds.addAll(coldPool.take(2))
             }
-            LotteryType.FC3D, LotteryType.PL3, LotteryType.PL5 -> {
+            LotteryType.FC3D, LotteryType.PL3 -> {
+                val weightedPool = (hotPool + hotPool + warmPool + type.redRange.toList()).ifEmpty { type.redRange.toList() }
+                when (digit3PlayType) {
+                    Digit3PlayType.DIRECT, Digit3PlayType.TONG_XUAN -> {
+                        repeat(3) { pickedReds.add(weightedPool.random()) }
+                        return GeneratedLotteryBet(redBalls = pickedReds, blueBalls = emptyList())
+                    }
+                    Digit3PlayType.GROUP_3, Digit3PlayType.BAO_XUAN_3 -> {
+                        val first = weightedPool.random()
+                        val secondPool = weightedPool.filter { it != first }.ifEmpty { type.redRange.filter { it != first } }
+                        val second = secondPool.random()
+                        val res = listOf(first, first, second)
+                        return GeneratedLotteryBet(
+                            redBalls = if (digit3PlayType == Digit3PlayType.BAO_XUAN_3) res.shuffled() else res.sorted(),
+                            blueBalls = emptyList()
+                        )
+                    }
+                    Digit3PlayType.GROUP_6, Digit3PlayType.BAO_XUAN_6 -> {
+                        val distinctPool = mutableListOf<Int>()
+                        while (distinctPool.size < 3) {
+                            val candidate = weightedPool.random()
+                            if (candidate !in distinctPool) distinctPool.add(candidate)
+                        }
+                        return GeneratedLotteryBet(
+                            redBalls = if (digit3PlayType == Digit3PlayType.BAO_XUAN_6) distinctPool.shuffled() else distinctPool.sorted(),
+                            blueBalls = emptyList()
+                        )
+                    }
+                    Digit3PlayType.ONE_D -> {
+                        val pos = (0..2).random()
+                        val list = MutableList(3) { -1 }
+                        list[pos] = weightedPool.random()
+                        return GeneratedLotteryBet(redBalls = list, blueBalls = emptyList())
+                    }
+                    Digit3PlayType.GUESS_1D -> {
+                        return GeneratedLotteryBet(redBalls = listOf(weightedPool.random()), blueBalls = emptyList())
+                    }
+                    Digit3PlayType.TWO_D -> {
+                        val skipPos = (0..2).random()
+                        val list = List(3) { idx -> if (idx == skipPos) -1 else weightedPool.random() }
+                        return GeneratedLotteryBet(redBalls = list, blueBalls = emptyList())
+                    }
+                    Digit3PlayType.GUESS_2D -> {
+                        val pair = listOf(weightedPool.random(), weightedPool.random()).sorted()
+                        return GeneratedLotteryBet(redBalls = pair, blueBalls = emptyList())
+                    }
+                    Digit3PlayType.SUM -> {
+                        val s = (weightedPool.random() + weightedPool.random() + weightedPool.random()).coerceIn(0, 27)
+                        return GeneratedLotteryBet(redBalls = listOf(s), blueBalls = emptyList())
+                    }
+                    Digit3PlayType.GUESS_BIG_SMALL, Digit3PlayType.GUESS_ODD_EVEN -> {
+                        return GeneratedLotteryBet(redBalls = listOf((0..1).random()), blueBalls = emptyList())
+                    }
+                    Digit3PlayType.GUESS_THREE_SAME, Digit3PlayType.TRACTOR -> {
+                        return GeneratedLotteryBet(redBalls = listOf(1), blueBalls = emptyList())
+                    }
+                }
+            }
+            LotteryType.PL5 -> {
                 // 数字排列型按位生成：允许重复，保留位序
                 val weightedPool = (hotPool + hotPool + warmPool + type.redRange.toList()).ifEmpty { type.redRange.toList() }
                 repeat(type.redCount) {

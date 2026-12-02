@@ -252,6 +252,7 @@ class AiLotteryService : AiRecommendationClient {
                     strategySummary = strategySummary,
                     lotteryType = lotteryType,
                     kl8PlayType = if (lotteryType == LotteryType.KL8) kl8PlayType else null,
+                    digit3PlayType = if (lotteryType.isDigit3Type) input.digit3PlayType else null,
                     requestedCount = betCount,
                     parsedCount = validation.parsedCount,
                     rejectionReasons = validation.rejectionReasons,

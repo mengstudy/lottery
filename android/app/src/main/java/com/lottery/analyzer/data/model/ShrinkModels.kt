@@ -58,7 +58,10 @@ data class ShrinkFilterConfig(
     val wheelMode: WheelGuaranteeMode = WheelGuaranteeMode.NONE,
 
     // 9. 快乐8所选玩法 (选一 至 选十，默认选十)
-    val kl8PlayType: Kl8PlayType = Kl8PlayType.XUAN_TEN
+    val kl8PlayType: Kl8PlayType = Kl8PlayType.XUAN_TEN,
+
+    // 10. 福彩3D / 排列3 玩法 (直选 / 组选3 / 组选6)
+    val digit3PlayType: Digit3PlayType = Digit3PlayType.DIRECT
 )
 
 /**
