@@ -302,7 +302,7 @@ public struct AiRecommendationResult: Equatable {
         targetIssue: String = "",
         rawResponse: String,
         analysisText: String,
-        recommendedBets: [Pair<[Int], [Int]>,
+        recommendedBets: [Pair<[Int], [Int]>],
         strategySummary: String,
         lotteryType: LotteryType = .SSQ,
         kl8PlayType: Kl8PlayType? = nil,

@@ -35,7 +35,7 @@ public struct CandidateRules: Equatable {
         if Set(blues).count != blues.count { return "注内号码重复" }
         if blues.count != blueCount { return "单注号码数量不符" }
         if type.isDigit3Type, let play = digit3PlayType {
-            if !play.matchesShape(reds) { return "不符合\(play.title)形态" }
+            if !play.matchesShape(reds: reds) { return "不符合\(play.title)形态" }
             if fusion && play.usesThreeDigitPool {
                 let high = min(4, max(1, redCount - 1))
                 if otherPools.contains(where: { other in

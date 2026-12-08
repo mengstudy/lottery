@@ -37,7 +37,7 @@ public enum PredictionRules {
             )
             try requireRule(!draft.isDltAddition, "仅大乐透支持追加投注")
             try requireRule(
-                play.matchesShape(draft.redBalls),
+                play.matchesShape(reds: draft.redBalls),
                 "单注号码形态不符合\(play.title)要求"
             )
             return

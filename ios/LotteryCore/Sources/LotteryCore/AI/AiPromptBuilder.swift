@@ -80,7 +80,7 @@ public enum AiPromptBuilder {
         let targetPickCount = min(r.betCount, selection.candidates.count)
         let candidateLines = selection.candidates.map { candidate -> String in
             let redLabel = r.lotteryType.isDigit3Type
-                ? r.digit3PlayType.formatBalls(candidate.reds)
+                ? r.digit3PlayType.formatBalls(reds: candidate.reds)
                 : candidate.reds.map(String.init).joined(separator: " ")
             return "[\(candidate.id)] \(redLabel)"
                 + (candidate.blues.isEmpty ? "" : " + " + candidate.blues.map(String.init).joined(separator: " "))

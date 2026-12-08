@@ -528,7 +528,7 @@ public enum LotteryAnalysisEngine {
                     let first = predReds[0]
                     let second = predReds[1]
                     if first == second {
-                        if actualReds.filter { $0 == first }.count >= 2 {
+                        if actualReds.filter({ $0 == first }).count >= 2 {
                             summary = "🎉 猜2D两同号中奖！(单注37元)"; isWon = true
                         } else {
                             summary = "猜2D两同号未中奖"

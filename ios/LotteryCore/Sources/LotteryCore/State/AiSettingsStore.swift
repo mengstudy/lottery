@@ -107,7 +107,7 @@ public final class InMemoryAiPrefStorage: AiPrefStorage {
         }
     }
 
-    fileprivate var values: [String: Value] = [:]
+    private var values: [String: Value] = [:]
 
     public init() {}
 
