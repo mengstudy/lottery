@@ -12,23 +12,6 @@ on:
   workflow_dispatch:
 
 jobs:
-  core-windows:
-    name: LotteryCore (Windows)
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install Swift
-        uses: compnerd/gha-setup-swift@main
-        with:
-          swift-version: swift-5.9-release
-          swift-build: 5.9-RELEASE
-      - name: Build core
-        working-directory: ios/LotteryCore
-        run: swift build
-      - name: Test core
-        working-directory: ios/LotteryCore
-        run: swift test
-
   core-macos:
     name: LotteryCore + LotteryDB (macOS)
     runs-on: macos-15-intel
