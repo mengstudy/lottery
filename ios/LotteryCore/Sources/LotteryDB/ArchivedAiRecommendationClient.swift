@@ -68,7 +68,7 @@ public final class ArchivedAiRecommendationClient {
             dispatched = true
             let result: AiRecommendationResult
             do {
-                result = try await delegate.generateRecommendation(request.withPreparedPrompt(prompt))
+                result = try await delegate.generateRecommendation(request: request.withPreparedPrompt(prompt))
             } catch is CancellationError {
                 received = true
                 throw CancellationError()

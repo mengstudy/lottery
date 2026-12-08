@@ -589,7 +589,7 @@ public final class ArchiveLearningStore {
             }()
             let old = historical ? nil : saved
 
-            var weights = AdaptivePolicyEngine.uniform(families)
+            var weights = AdaptivePolicyEngine.uniform(families: families)
             if let raw = old?["weights_json"],
                let value = try? JSONParser.parse(raw),
                let object = value.asObject {

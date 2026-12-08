@@ -39,7 +39,7 @@ final class ArchivePayloadCodecTests: XCTestCase {
         [{"first":[1,2,3,4,5,6],"second":[1]},{"first":[7,9],"second":[]}]
         """
         XCTAssertEqual(groups, try ArchivePayloadCodec.decodeGroups(legacy))
-        XCTAssertEqual([Pair([1, 33], [16])], try ArchivePayloadCodec.decodeGroups("""[{"first":[1,33],"second":[16]}]"""))
+        XCTAssertEqual([Pair([1, 33], [16])], try ArchivePayloadCodec.decodeGroups("[{\"first\":[1,33],\"second\":[16]}]"))
     }
 
     func testFactsRoundTripWithoutLeakingCredentials() throws {
@@ -97,13 +97,13 @@ final class ArchivePayloadCodecTests: XCTestCase {
     func testOldAndNewPromptEnvelopesAreReadable() throws {
         let prompt = AiPromptContent(system: "system <>&", user: "用户内容")
         XCTAssertEqual(prompt, try ArchivePayloadCodec.decodePrompt(ArchivePayloadCodec.encodePrompt(prompt)))
-        XCTAssertEqual(prompt, try ArchivePayloadCodec.decodePrompt("""{"system":"system <>&","user":"用户内容"}"""))
+        XCTAssertEqual(prompt, try ArchivePayloadCodec.decodePrompt("{\"system\":\"system <>&\",\"user\":\"用户内容\"}"))
     }
 
     func testUnknownVersionsAndNonIntegerNumbersFail() {
-        XCTAssertThrowsError(try ArchivePayloadCodec.decodeGroups("""{"payload_schema_version":99,"groups":[]}"""))
-        XCTAssertThrowsError(try ArchivePayloadCodec.decodeFacts("""{"payload_schema_version":99}"""))
-        XCTAssertThrowsError(try ArchivePayloadCodec.decodeGroups("""[{"first":[1.5],"second":[]}]"""))
-        XCTAssertThrowsError(try ArchivePayloadCodec.decodeGroups("""[{"first":["1"],"second":[]}]"""))
+        XCTAssertThrowsError(try ArchivePayloadCodec.decodeGroups("{\"payload_schema_version\":99,\"groups\":[]}"))
+        XCTAssertThrowsError(try ArchivePayloadCodec.decodeFacts("{\"payload_schema_version\":99}"))
+        XCTAssertThrowsError(try ArchivePayloadCodec.decodeGroups("[{\"first\":[1.5],\"second\":[]}]"))
+        XCTAssertThrowsError(try ArchivePayloadCodec.decodeGroups("[{\"first\":[\"1\"],\"second\":[]}]"))
     }
 }

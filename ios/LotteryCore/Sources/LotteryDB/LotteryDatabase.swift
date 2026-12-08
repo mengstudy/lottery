@@ -89,7 +89,7 @@ public final class LotteryDatabase {
                 has_fuyun_prize INTEGER DEFAULT 0
             );
             """)
-            if !try db.tableColumns("lottery_results").contains("has_fuyun_prize") {
+            if try !db.tableColumns("lottery_results").contains("has_fuyun_prize") {
                 try db.execute("ALTER TABLE lottery_results ADD COLUMN has_fuyun_prize INTEGER DEFAULT 0")
             }
             try db.execute("CREATE INDEX IF NOT EXISTS idx_ssq_issue ON lottery_results(issue);")
