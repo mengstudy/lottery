@@ -197,12 +197,13 @@ class AiLotteryService : AiRecommendationClient {
                 .post(jsonString.toRequestBody(JSON_MEDIA_TYPE))
                 .build()
 
-            AppLogger.i(TAG, "请求正在发送至云端，等待模型推理...")
+            val promptChars = systemPrompt.length + prompt.user.length
+            AppLogger.i(TAG, "请求正在发送至云端，Prompt长度=${promptChars}字符(System=${systemPrompt.length}, User=${prompt.user.length})，等待模型推理...")
             ensureActive()
             val (code, body) = client.newCall(httpRequest).executeAndReadString()
             val responseReceivedAt = System.currentTimeMillis()
             val elapsed = System.currentTimeMillis() - startTime
-            AppLogger.i(TAG, "收到云端推演响应: HTTP $code, 耗时: ${elapsed}ms")
+            AppLogger.i(TAG, "收到云端推演响应: HTTP $code, 耗时: ${elapsed}ms, 原始响应长度=${body.length}字符")
 
             if (code !in 200..299) {
                 val errMsg = try {
@@ -215,12 +216,21 @@ class AiLotteryService : AiRecommendationClient {
                 return@withContext Result.failure(AiHttpFailure(code, "HTTP $code: $errMsg"))
             }
 
-            val (content, finishReason) = try {
+            val content = try {
                 val json = gson.fromJson(body, JsonObject::class.java)
                 val choice0 = json.getAsJsonArray("choices")[0].asJsonObject
-                val text = choice0.getAsJsonObject("message").get("content")?.takeUnless { it.isJsonNull }?.asString ?: ""
+                val msgObj = choice0.getAsJsonObject("message")
+                val text = msgObj.get("content")?.takeUnless { it.isJsonNull }?.asString ?: ""
+                val reasoning = msgObj.get("reasoning_content")?.takeUnless { it.isJsonNull }?.asString?.length ?: 0
                 val finish = choice0.get("finish_reason")?.takeUnless { it.isJsonNull }?.asString
-                text to finish
+                val usageObj = json.getAsJsonObject("usage")
+                val usageText = if (usageObj != null) {
+                    val pTok = usageObj.get("prompt_tokens")?.takeUnless { it.isJsonNull }?.asInt
+                    val cTok = usageObj.get("completion_tokens")?.takeUnless { it.isJsonNull }?.asInt
+                    val rTok = usageObj.getAsJsonObject("completion_tokens_details")?.get("reasoning_tokens")?.takeUnless { it.isJsonNull }?.asInt
+                    "tokens(输入=$pTok, 输出=$cTok, 思考=$rTok)"
+                } else "tokens=无"
+                object { val c = text; val finish = finish; val rLen = reasoning; val u = usageText }
             } catch (e: Exception) {
                 AppLogger.e(TAG, "解析大模型响应 JSON 失败", e)
                 return@withContext Result.failure(Exception("解析大模型响应失败: ${e.message}\n原始响应: $body"))
@@ -228,17 +238,17 @@ class AiLotteryService : AiRecommendationClient {
 
             val selectionResult = if (input.selectionContext == null) null else withContext(Dispatchers.Default) {
                 val context = coroutineContext
-                AiCandidateSelectionParser.parse(content,input){context.ensureActive()}
+                AiCandidateSelectionParser.parse(content.c,input){context.ensureActive()}
             }
             val validation = selectionResult?.validation ?: withContext(Dispatchers.Default) {
                 val context = coroutineContext
-                AiBetGuardrails.parse(content,input){context.ensureActive()}
+                AiBetGuardrails.parse(content.c,input){context.ensureActive()}
             }
             val validBets = validation.bets
-            val strategySummary = selectionResult?.summary ?: parseStrategySummary(content)
-            AppLogger.i(TAG, "AI核验完成：请求${betCount}注，识别${validation.parsedCount}组，保留${validBets.size}注，finish=${finishReason}，正文长度=${content.length}，剔除原因=${validation.rejectionReasons}")
+            val strategySummary = selectionResult?.summary ?: parseStrategySummary(content.c)
+            AppLogger.i(TAG, "AI核验完成：请求${betCount}注，识别${validation.parsedCount}组，保留${validBets.size}注，finish=${content.finish}，AI返回正文=${content.c.length}字符，思考=${content.rLen}字符，${content.u}，剔除原因=${validation.rejectionReasons}")
             if (validBets.isEmpty()) {
-                val preview = content.replace("\n", " ").take(160).ifBlank { "<空内容>" }
+                val preview = content.c.replace("\n", " ").take(160).ifBlank { "<空内容>" }
                 AppLogger.w(TAG, "AI响应未提取到有效方案，内容预览: $preview")
             }
 
@@ -246,8 +256,8 @@ class AiLotteryService : AiRecommendationClient {
                 AiRecommendationResult(
                     mode = mode,
                     targetIssue = targetNextIssue,
-                    rawResponse = content,
-                    analysisText = selectionResult?.explanation ?: content,
+                    rawResponse = content.c,
+                    analysisText = selectionResult?.explanation ?: content.c,
                     recommendedBets = validBets,
                     strategySummary = strategySummary,
                     lotteryType = lotteryType,
