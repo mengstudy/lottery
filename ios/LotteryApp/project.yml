@@ -44,3 +44,12 @@ targets:
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
         Release:
           SWIFT_COMPILATION_MODE: wholemodule
+
+schemes:
+  LotteryApp:
+    build:
+      targets:
+        LotteryApp: all
+    run:
+      config: Debug
+
