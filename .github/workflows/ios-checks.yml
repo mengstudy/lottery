@@ -1,0 +1,62 @@
+name: iOS Checks
+
+on:
+  push:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios-checks.yml'
+  pull_request:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios-checks.yml'
+  workflow_dispatch:
+
+jobs:
+  core-windows:
+    name: LotteryCore (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Swift
+        uses: compnerd/gha-setup-swift@main
+        with:
+          branch: swift-5.9-release
+          tag: 5.9.2
+      - name: Build core
+        working-directory: ios/LotteryCore
+        run: swift build
+      - name: Test core
+        working-directory: ios/LotteryCore
+        run: swift test
+
+  core-macos:
+    name: LotteryCore + LotteryDB (macOS)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_15.4.app
+      - name: Build
+        working-directory: ios/LotteryCore
+        run: swift build
+      - name: Test
+        working-directory: ios/LotteryCore
+        run: swift test
+
+  app-macos:
+    name: LotteryApp (iOS Simulator build)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_15.4.app
+      - name: Build app
+        run: |
+          if [ -d ios/LotteryApp/LotteryApp.xcodeproj ]; then
+            xcodebuild -project ios/LotteryApp/LotteryApp.xcodeproj \
+              -scheme LotteryApp \
+              -destination 'generic/platform=iOS Simulator' \
+              CODE_SIGNING_ALLOWED=NO build
+          else
+            echo "ios/LotteryApp/LotteryApp.xcodeproj 尚未创建，跳过 App 构建"
+          fi
