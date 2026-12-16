@@ -71,6 +71,27 @@ class RecommendationLearningTest {
         assertTrue(prompt.user.contains("candidate_ids"));assertTrue(prompt.user.contains("C001"))
     }
 
+    @Test fun localRecommendationFusionUsesReferenceCandidatesWithoutRestrictingAiOutput() {
+        val base = request().copy(
+            mode = AiAnalysisMode.LOCAL_RECOMMEND_FUSION,
+            userSelection = setOf(2, 8, 15),
+            otherBets = listOf((1..6).toList()),
+            topOtherBalls = listOf(1 to 3, 2 to 2)
+        )
+        val pool = CandidatePoolEngine.generate(base, 12, 17)
+        val r = base.copy(localReferenceContext = pool)
+        assertNull(r.selectionContext)
+        pool.candidates.forEach { candidate -> assertNull(CandidateRules.from(r).rejection(candidate.reds, candidate.blues)) }
+
+        val prompt = AiPromptBuilder.build(r).user
+        assertTrue(prompt.contains("本地推荐参考池"))
+        assertTrue(prompt.contains("策略="))
+        assertTrue(prompt.contains("允许生成与参考池不同的新组合"))
+        assertFalse(prompt.contains("candidate_ids"))
+        assertEquals(pool, ArchivePayloadCodec.selectionFromFacts(
+            ArchivePayloadCodec.encodeFacts(SafeAiArchiveFacts.from(r))))
+    }
+
     @Test fun baselineIsReproducibleAndImpossibleConstraintsHaveNoSubstitutedResult() {
         val r=request();val draw=LotteryRecord("2026002","2026-01-02",(1..6).toList(),listOf(1))
         val rules=CandidateRules.from(r)

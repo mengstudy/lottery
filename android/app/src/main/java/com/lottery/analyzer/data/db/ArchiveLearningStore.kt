@@ -48,7 +48,8 @@ class ArchiveLearningStore(private val sql: ArchiveSql) {
         val pools=f?.getAsJsonArray("collectedGroups")?.mapNotNull{value->value.asJsonObject.getAsJsonArray("reds")?.map{it.asInt}?.takeIf{it.isNotEmpty()}}.orEmpty().ifEmpty{
             f?.getAsJsonArray("otherRedFrequency")?.map{it.asJsonObject.get("number").asInt}?.takeIf{it.isNotEmpty()}?.let{listOf(it)}?:emptyList()
         }
-        return CandidateRules(type,subject.reds.size,subject.blues.size,hard,f?.get("mode")?.asString==AiAnalysisMode.HEART_FUSION.name,pools)
+        val fusionMode = f?.get("mode")?.asString in setOf(AiAnalysisMode.HEART_FUSION.name, AiAnalysisMode.LOCAL_RECOMMEND_FUSION.name)
+        return CandidateRules(type,subject.reds.size,subject.blues.size,hard,fusionMode,pools)
     }
 
     fun settle(type:LotteryType,draws:Map<String,LotteryRecord>,check:()->Unit={}):SettlementResult {
@@ -184,7 +185,8 @@ class ArchiveLearningStore(private val sql: ArchiveSql) {
             val play=if(f.lotteryType==LotteryType.KL8)f.kl8PlayType?.name?:"UNKNOWN" else "${f.lotteryType.redCount}+${f.lotteryType.blueCount}"
             val hard=f.windowContext?.strategy?.name?.takeIf{it in listOf("SEGMENT","CONSECUTIVE") }?:"NONE"
             val basis=f.windowContext?.let{"frequency-v1:${it.stats.requestedPeriods}"}?:"omission-v1"
-            return "candidate-v1:$basis:$play:$hard:${f.mode==AiAnalysisMode.HEART_FUSION}"
+            val fusionMode = f.mode == AiAnalysisMode.HEART_FUSION || f.mode == AiAnalysisMode.LOCAL_RECOMMEND_FUSION
+            return "candidate-v1:$basis:$play:$hard:$fusionMode"
         }
     }
 }

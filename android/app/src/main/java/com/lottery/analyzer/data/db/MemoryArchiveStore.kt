@@ -79,8 +79,16 @@ class SqlMemoryArchiveStore(
             "provider_name" to start.provider, "endpoint_host" to start.endpointHost, "model_name" to start.model,
             "temperature" to start.temperature, "requested_count" to start.facts.requestedCount,
             "collection_batch_id" to batch, "facts_json" to factsJson,
-            "prompt_version" to if(start.facts.selectionContext==null)"AIv2" else "AIv3-selection",
-            "rule_version" to if(start.facts.selectionContext==null)"guardrails-v2" else "selection-v1",
+            "prompt_version" to when {
+                start.facts.mode == AiAnalysisMode.LOCAL_RECOMMEND_FUSION -> "AIv4-local-fusion"
+                start.facts.selectionContext != null -> "AIv3-selection"
+                else -> "AIv2"
+            },
+            "rule_version" to when {
+                start.facts.mode == AiAnalysisMode.LOCAL_RECOMMEND_FUSION -> "guardrails-v3-fusion"
+                start.facts.selectionContext != null -> "selection-v1"
+                else -> "guardrails-v2"
+            },
             "baseline_seed" to StableSeed.of(start.id), "evaluation_protocol" to "eval-v1"))
         start.facts.selectionContext?.let { selection ->
             selection.candidates.forEachIndexed { index, candidate ->

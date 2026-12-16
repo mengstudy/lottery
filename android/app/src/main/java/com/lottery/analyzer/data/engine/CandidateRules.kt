@@ -69,7 +69,7 @@ data class CandidateRules(
         fun from(r: AiRecommendationRequest) = CandidateRules(r.lotteryType,
             if (r.lotteryType == LotteryType.KL8) r.kl8PlayType.pickCount else r.lotteryType.redCount, r.lotteryType.blueCount,
             r.windowContext?.strategy?.name?.takeIf { it in listOf("SEGMENT", "CONSECUTIVE") },
-            r.mode == AiAnalysisMode.HEART_FUSION,
+            r.mode == AiAnalysisMode.HEART_FUSION || r.mode == AiAnalysisMode.LOCAL_RECOMMEND_FUSION,
             r.otherBets.filter { it.isNotEmpty() }.ifEmpty { if (r.topOtherBalls.isEmpty()) emptyList() else listOf(r.topOtherBalls.map { it.first }) },
             if (r.lotteryType.isDigit3Type) r.digit3PlayType else null)
     }

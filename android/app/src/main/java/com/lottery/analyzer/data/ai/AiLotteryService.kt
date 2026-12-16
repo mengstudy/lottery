@@ -274,7 +274,8 @@ class AiLotteryService : AiRecommendationClient {
                     finishReason = runCatching { gson.fromJson(body, JsonObject::class.java).getAsJsonArray("choices")[0].asJsonObject.get("finish_reason")?.takeUnless { it.isJsonNull }?.asString }.getOrNull(),
                     responseReceivedAtEpoch = responseReceivedAt,
                     memoryContext = input.memoryContext,
-                    selectionContext = input.selectionContext
+                    selectionContext = input.selectionContext,
+                    localReferenceContext = input.localReferenceContext
                 )
             )
         } catch (e: CancellationException) {

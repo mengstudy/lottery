@@ -1254,11 +1254,15 @@ class LotteryViewModel @JvmOverloads constructor(
                     archiveStore.learning(baseRequest,state.aiMemoryOptions)
                 } else null
                 val contextual=baseRequest.copy(memoryContext=memory)
-                val selection=if(state.aiMemoryOptions.twoStage) withContext(computeDispatcher) {
+                val localReference = if (mode == AiAnalysisMode.LOCAL_RECOMMEND_FUSION) withContext(computeDispatcher) {
                     val context=coroutineContext
                     CandidatePoolEngine.generate(contextual,state.aiMemoryOptions.candidateCount,kotlin.random.Random.nextLong()){context.ensureActive()}
                 } else null
-                val request=contextual.copy(selectionContext=selection)
+                val selection=if(state.aiMemoryOptions.twoStage && mode != AiAnalysisMode.LOCAL_RECOMMEND_FUSION) withContext(computeDispatcher) {
+                    val context=coroutineContext
+                    CandidatePoolEngine.generate(contextual,state.aiMemoryOptions.candidateCount,kotlin.random.Random.nextLong()){context.ensureActive()}
+                } else null
+                val request=contextual.copy(selectionContext=selection,localReferenceContext=localReference)
                 val archived = ArchivedAiRecommendationClient(recommendationClient ?: aiService, archiveStore,
                     ArchiveProcessSession.id, ioDispatcher)
                 val snapshot = collectionSnapshot(state, state.nextIssueTarget)
@@ -1340,7 +1344,11 @@ class LotteryViewModel @JvmOverloads constructor(
             val provenance = result.windowContext?.let {
                 "频次v1/${it.strategy.title}/${it.stats.requestedPeriods}期(实${it.stats.sampleCount})/${it.stats.firstIssue}-${it.stats.lastIssue}"
             } ?: "未启用历史频次/截止${result.baseIssue}"
-            val aiVersion=if(result.selectionContext==null)"AIv2" else "AIv3"
+            val aiVersion=when {
+                result.selectionContext != null -> "AIv3"
+                result.localReferenceContext != null -> "AIv4"
+                else -> "AIv2"
+            }
             val strategy = "$aiVersion[${result.providerName}/${result.modelName}]-${result.mode.title}${playSuffix}/$provenance#${betIndex + 1}"
             val target = result.targetIssue.ifBlank { _uiState.value.nextIssueTarget }
             savePredictionRecord(
@@ -1371,7 +1379,11 @@ class LotteryViewModel @JvmOverloads constructor(
         val provenance = result.windowContext?.let {
             "频次v1/${it.strategy.title}/${it.stats.requestedPeriods}期(实${it.stats.sampleCount})/${it.stats.firstIssue}-${it.stats.lastIssue}"
         } ?: "未启用历史频次/截止${result.baseIssue}"
-        val aiVersion = if (result.selectionContext == null) "AIv2" else "AIv3"
+        val aiVersion = when {
+            result.selectionContext != null -> "AIv3"
+            result.localReferenceContext != null -> "AIv4"
+            else -> "AIv2"
+        }
 
         val keepOrder = type.keepRedOrder &&
             result.digit3PlayType?.isOrderInsensitive != true

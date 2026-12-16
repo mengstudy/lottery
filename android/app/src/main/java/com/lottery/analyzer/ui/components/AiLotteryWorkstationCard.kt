@@ -421,7 +421,7 @@ fun AiLotteryWorkstationCard(
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (isSelected) PurplePrimary else TextPrimary
                                     )
-                                    if (mode == AiAnalysisMode.HEART_FUSION || mode == AiAnalysisMode.DIAGNOSE_SELECTION) {
+                                    if (mode == AiAnalysisMode.HEART_FUSION || mode == AiAnalysisMode.DIAGNOSE_SELECTION || mode == AiAnalysisMode.LOCAL_RECOMMEND_FUSION) {
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
                                             text = "(已选心水: ${heartBallCount}码)",
@@ -486,7 +486,7 @@ fun AiLotteryWorkstationCard(
                 }
             }
 
-            AiMemoryOptionsCard(memoryOptions,onMemoryOptionsChange)
+            AiMemoryOptionsCard(memoryOptions,onMemoryOptionsChange,forceReferencePool=selectedMode==AiAnalysisMode.LOCAL_RECOMMEND_FUSION)
 
             // 3. 注数与执行栏
             Row(
@@ -675,6 +675,7 @@ fun AiLotteryWorkstationCard(
                         Text("候选配额："+memory.weights.entries.joinToString(" / "){"${it.key} ${"%.0f".format(it.value*100)}%"},fontSize=10.sp,color=TextSecondary)
                     }
                     aiResult.selectionContext?.let { selection -> Text("本地${selection.candidates.size}组合法候选 → AI选择${aiResult.recommendedBets.size}组；同池随机对照已固定。",fontSize=11.sp,color=TextSecondary) }
+                    aiResult.localReferenceContext?.let { reference -> Text("本地${reference.candidates.size}组推荐作为融合参考；AI可重新组合，最终方案经过本地硬规则校验。",fontSize=11.sp,color=TextSecondary) }
                     aiResult.windowContext?.let { context ->
                         Text("${context.strategy.title} · 请求${context.stats.requestedPeriods}期/实取${context.stats.sampleCount}期 · ${context.stats.firstIssue}—${context.stats.lastIssue}", fontSize = 11.sp, color = TextSecondary)
                         if (context.stats.excludedCount > 0) Text("统计排除无效或重复记录 ${context.stats.excludedCount} 条", fontSize = 11.sp, color = TextSecondary)
@@ -799,7 +800,7 @@ fun AiLotteryWorkstationCard(
                                                 fontWeight = FontWeight.Bold,
                                                 color = PurplePrimary
                                             )
-                                            if (aiResult.mode == AiAnalysisMode.HEART_FUSION) {
+                                            if (aiResult.mode == AiAnalysisMode.HEART_FUSION || aiResult.mode == AiAnalysisMode.LOCAL_RECOMMEND_FUSION) {
                                                 if (otherBets.isNotEmpty()) {
                                                     val maxOverlap = otherBets.maxOfOrNull { oBet -> redBalls.count { it in oBet } } ?: 0
                                                     Text(

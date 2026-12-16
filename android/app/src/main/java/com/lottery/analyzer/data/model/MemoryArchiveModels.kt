@@ -59,7 +59,7 @@ data class SafeAiArchiveFacts(
             request.userSelection.sorted(), request.topOtherBalls.toList(), request.topOtherBlues.toList(),
             request.otherCompleteBets.ifEmpty { request.otherBets.map { it to emptyList() } }.toList(),
             request.kl8PlayType.takeIf { request.lotteryType == LotteryType.KL8 }, request.betCount,
-            request.memoryContext, request.selectionContext
+            request.memoryContext, request.selectionContext ?: request.localReferenceContext
         )
     }
 }

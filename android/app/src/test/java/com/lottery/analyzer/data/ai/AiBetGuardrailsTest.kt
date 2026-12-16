@@ -76,6 +76,20 @@ class AiBetGuardrailsTest {
         assertEquals(1, result.rejectionReasons["不满足他人号码重叠约束"])
     }
 
+    @Test fun localRecommendationFusionAllowsRemixingButKeepsOverlapGuardrail() {
+        val base = request(mode = AiAnalysisMode.LOCAL_RECOMMEND_FUSION, others = listOf((1..6).toList()))
+        val reference = com.lottery.analyzer.data.engine.CandidatePoolEngine.generate(base, 12, 51)
+        val input = base.copy(localReferenceContext = reference)
+        val result = AiBetGuardrails.parse("""
+            【推荐第1注】红球: 01 07 08 09 10 11 + 蓝球: 01
+            【推荐第2注】红球: 01 02 03 04 05 06 + 蓝球: 01
+        """.trimIndent(), input)
+        assertEquals(2, result.parsedCount)
+        assertEquals(1, result.bets.size)
+        assertEquals(1, result.rejectionReasons["不满足他人号码重叠约束"])
+        assertFalse(result.bets.single().first to result.bets.single().second in reference.candidates.map { it.reds to it.blues })
+    }
+
     @Test fun kl8RequiresSelectedPlayAndRejectsDuplicateAndBlueBalls() {
         val input = request(LotteryType.KL8, play = Kl8PlayType.XUAN_TWO)
         val result = AiBetGuardrails.parse("""

@@ -66,6 +66,25 @@ class MemoryArchiveStoreTest {
         }
     }
 
+    @Test fun localFusionArchivesItsReferencePoolAndUsesItsOwnVersions() {
+        val sql = database(); sql.db.use {
+            val base = request().copy(mode = AiAnalysisMode.LOCAL_RECOMMEND_FUSION, otherBets = listOf((1..6).toList()))
+            val pool = com.lottery.analyzer.data.engine.CandidatePoolEngine.generate(base, 12, 71)
+            val r = base.copy(localReferenceContext = pool)
+            val facts = SafeAiArchiveFacts.from(r)
+            val archiveStart = ArchiveRunStart("fusion-run", "session", r.lotteryType, r.targetNextIssue, 100,
+                "provider", "example.com", r.config.modelName, r.config.temperature,
+                facts, AiPromptBuilder.build(r), null)
+            SqlMemoryArchiveStore(sql).begin(archiveStart)
+            val run = sql.query("SELECT prompt_version,rule_version FROM ai_request_archive WHERE id='fusion-run'").single()
+            assertEquals("AIv4-local-fusion", run["prompt_version"])
+            assertEquals("guardrails-v3-fusion", run["rule_version"])
+            val archived = sql.query("SELECT candidate_id,red_json,blue_json FROM recommendation_entries WHERE run_id='fusion-run' AND stage='LOCAL_CANDIDATE'")
+            assertEquals(pool.candidates.size, archived.size)
+            assertEquals(pool.candidates.map { it.id }.toSet(), archived.map { it["candidate_id"] }.toSet())
+        }
+    }
+
     @Test fun legacyBatchReadsAndDeduplicatesWithoutRewritingItsIdHashOrPayload() {
         val sql=database();sql.db.use {
             val store=SqlMemoryArchiveStore(sql)

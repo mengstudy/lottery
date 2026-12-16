@@ -14,10 +14,42 @@ object AiPromptBuilder {
                 "历史请求${memory.requestedGroups}组，校验保留${memory.retainedGroups}组；这仅表示合规率。\n"+
                 memory.formalSummary+"\n策略状态=${memory.policyStatus}；配额=${memory.weights}。不得把历史命中描述为下期中奖概率。\n"
         }
-        val selection=r.selectionContext?:return AiPromptContent(
-            system() + "\n8. 请勿进行冗长的逐一验算思考，直接给出简明分析并务必完整输出【推荐第N注】与【策略总结】。",
-            prompt
-        )
+        val selection=r.selectionContext
+        if (selection == null) {
+            if (r.mode == AiAnalysisMode.LOCAL_RECOMMEND_FUSION) {
+                val reference = requireNotNull(r.localReferenceContext) { "本地融合模式缺少本地候选快照" }
+                val zones = if (r.lotteryType == LotteryType.KL8) 4 else 3
+                prompt += "\n【本地推荐参考池：可借鉴、拆分或重新组合；不可篡改下面标注的事实指标】\n"
+                prompt += reference.candidates.joinToString("\n") { candidate ->
+                    val reds = if (r.lotteryType.isDigit3Type) r.digit3PlayType.formatBalls(candidate.reds) else candidate.reds.joinToString(" ")
+                    val numbers = "[${candidate.id}] $reds" + if (candidate.blues.isNotEmpty()) " + ${candidate.blues.joinToString(" ")}" else ""
+                    val metrics = "策略=${candidate.strategy} 和${candidate.sum} 奇${candidate.odd}:${candidate.reds.count { it >= 0 } - candidate.odd} " +
+                        "区${candidate.zones.take(zones).joinToString(":")} 连${candidate.consecutive} 心水重${candidate.heartOverlap} " +
+                        "他人重${candidate.minOtherOverlap}~${candidate.maxOtherOverlap}"
+                    "$numbers | $metrics"
+                }
+                val maxOverlap = when {
+                    r.lotteryType == LotteryType.KL8 -> minOf(4, maxOf(1, r.kl8PlayType.pickCount - 1))
+                    r.lotteryType.isDigitType -> minOf(4, maxOf(1, r.lotteryType.redCount - 1))
+                    else -> 4
+                }
+                prompt += "\n【融合规则】以用户心水为优先软偏好，参考本地候选的组合与已计算指标，并结合他人号码频次作差异化选择。"
+                prompt += "他人数据只是用户提供的局部样本，不代表开奖概率；不得编造统计、不得声称提高中奖率。"
+                if (r.otherBets.isNotEmpty() || r.topOtherBalls.isNotEmpty()) {
+                    prompt += "每注与每条他人红球样本的重合数须为1~$maxOverlap；尽量让多注重合度有差异。"
+                }
+                prompt += "允许生成与参考池不同的新组合，不要求输出候选编号；但只能输出符合当前彩种和玩法的标准单注。\n"
+                prompt += "请直接输出简短说明、${r.betCount}注推荐（格式遵循上文【推荐第N注】）及【策略总结】。所有硬规则由本地校验，不能通过校验的方案会被剔除。"
+                return AiPromptContent(
+                    system() + "\n8. 本地候选是参考输入而非可选编号白名单。可重新组合号码，但不能改写数据事实；简明作答并完整输出【推荐第N注】与【策略总结】。",
+                    prompt
+                )
+            }
+            return AiPromptContent(
+                system() + "\n8. 请勿进行冗长的逐一验算思考，直接给出简明分析并务必完整输出【推荐第N注】与【策略总结】。",
+                prompt
+            )
+        }
         val maxOverlap = when {
             r.lotteryType == LotteryType.KL8 -> minOf(4, maxOf(1, r.kl8PlayType.pickCount - 1))
             r.lotteryType.isDigitType -> minOf(4, maxOf(1, r.lotteryType.redCount - 1))
@@ -235,6 +267,9 @@ object AiPromptBuilder {
                 } else {
                     sb.appendLine("请对用户当前自选的心水号码进行全方位健康度诊断（分析和值、奇偶比、连号及遗漏层级结构是否合理），随后给出 $betCount 注微调优化方案。")
                 }
+            }
+            AiAnalysisMode.LOCAL_RECOMMEND_FUSION -> {
+                sb.appendLine("本次本地推荐将在后续单独提供。请结合心水、他人号码频次及历史事实，为下期重新组合 $betCount 注，不要把局部他人频次解释为中奖概率。")
             }
         }
 

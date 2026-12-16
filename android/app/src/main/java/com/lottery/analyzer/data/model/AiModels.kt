@@ -23,7 +23,9 @@ data class AiRecommendationRequest(
     val windowContext: AiWindowContext? = null,
     val preparedPrompt: AiPromptContent? = null,
     val memoryContext: LearningContext? = null,
-    val selectionContext: CandidateSelectionContext? = null
+    val selectionContext: CandidateSelectionContext? = null,
+    /** Local candidates supplied as references while AI remains free to remix numbers. */
+    val localReferenceContext: CandidateSelectionContext? = null
 )
 
 interface AiRecommendationClient {
@@ -131,6 +133,10 @@ enum class AiAnalysisMode(val title: String, val desc: String) {
     DIAGNOSE_SELECTION(
         title = "自选方案 AI 诊断与评估",
         desc = "对您当前自选的心水号码进行和值、奇偶及遗漏层级健康度诊断，并给出微调优化建议"
+    ),
+    LOCAL_RECOMMEND_FUSION(
+        title = "本地推荐 + 心水/他人频次融合",
+        desc = "本地生成参考组合，AI结合心水与他人号码频次重新组合；结果由本地规则校验"
     )
 }
 
@@ -161,5 +167,6 @@ data class AiRecommendationResult(
     val responseReceivedAtEpoch: Long? = null,
     val memoryContext: LearningContext? = null,
     val selectionContext: CandidateSelectionContext? = null,
+    val localReferenceContext: CandidateSelectionContext? = null,
     val failoverNote: String? = null
 )
