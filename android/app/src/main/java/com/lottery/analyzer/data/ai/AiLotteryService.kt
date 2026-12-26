@@ -4,6 +4,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.lottery.analyzer.data.model.AiAnalysisMode
 import com.lottery.analyzer.data.model.AiConfig
+import com.lottery.analyzer.data.model.AiProvider
 import com.lottery.analyzer.data.model.AiRecommendationResult
 import com.lottery.analyzer.data.model.AiRecommendationRequest
 import com.lottery.analyzer.data.model.AiRecommendationClient
@@ -179,15 +180,18 @@ class AiLotteryService : AiRecommendationClient {
             val prompt = input.preparedPrompt ?: AiPromptBuilder.build(input)
             val systemPrompt = prompt.system
 
-            val requestBodyMap = mapOf(
+            val requestBodyMap = mutableMapOf<String, Any>(
                 "model" to config.modelName.trim(),
                 "messages" to listOf(
                     mapOf("role" to "system", "content" to systemPrompt),
                     mapOf("role" to "user", "content" to prompt.user)
                 ),
-                "temperature" to config.temperature,
-                "max_tokens" to 8192 // 为推理型模型（如星辰/R1）预留充裕输出上限，避免思考过程耗尽token导致正文为空
+                "temperature" to config.temperature
             )
+            requestBodyMap.putAll(AiGenerationRequestOptions.forRequest(config, mode))
+            if (requestBodyMap.containsKey("reasoning_effort")) {
+                AppLogger.i(TAG, "短推荐任务使用 DeepSeek 低推理强度，保留完整推荐输出额度")
+            }
 
             val jsonString = gson.toJson(requestBodyMap)
             val httpRequest = Request.Builder()
@@ -234,6 +238,11 @@ class AiLotteryService : AiRecommendationClient {
             } catch (e: Exception) {
                 AppLogger.e(TAG, "解析大模型响应 JSON 失败", e)
                 return@withContext Result.failure(Exception("解析大模型响应失败: ${e.message}\n原始响应: $body"))
+            }
+
+            emptyCompletionFailure(content.finish, content.c)?.let { message ->
+                AppLogger.e(TAG, "AI 未返回最终正文: finish=${content.finish}, 思考=${content.rLen}字符, ${content.u}")
+                return@withContext Result.failure(IllegalStateException(message))
             }
 
             val selectionResult = if (input.selectionContext == null) null else withContext(Dispatchers.Default) {
@@ -309,3 +318,21 @@ class AiLotteryService : AiRecommendationClient {
     }
 
 }
+
+/** Apply reasoning controls only where the provider/model documents support them. */
+internal object AiGenerationRequestOptions {
+    fun forRequest(config: AiConfig, mode: AiAnalysisMode): Map<String, Any> = buildMap {
+        put("max_tokens", 8192)
+        if (mode == AiAnalysisMode.LOCAL_RECOMMEND_FUSION &&
+            config.provider == AiProvider.DEEPSEEK &&
+            config.modelName.trim().equals("deepseek-flash", ignoreCase = true)
+        ) {
+            put("reasoning_effort", "low")
+        }
+    }
+}
+
+internal fun emptyCompletionFailure(finishReason: String?, content: String): String? =
+    if (finishReason == "length" && content.isBlank()) {
+        "模型输出上限被思考内容占满，未返回推荐正文。请重试；若仍失败，请换用非思考模型。"
+    } else null
