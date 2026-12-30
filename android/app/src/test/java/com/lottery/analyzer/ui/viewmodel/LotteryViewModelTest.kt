@@ -129,6 +129,30 @@ class LotteryViewModelTest {
         assertNull(repo.saved.single().collectionSnapshot)
     }
 
+    @Test fun singleAndBulkAiSaveKeepTheResultTargetIssueInPendingState()=runTest {
+        val target = "26148"
+        val client = object : AiRecommendationClient {
+            override suspend fun generateRecommendation(request: AiRecommendationRequest): Result<AiRecommendationResult> =
+                Result.success(AiRecommendationResult(
+                    mode = request.mode, targetIssue = target, rawResponse = "ok", analysisText = "ok",
+                    recommendedBets = listOf((1..6).toList() to listOf(1), (7..12).toList() to listOf(2)),
+                    strategySummary = "test", lotteryType = request.lotteryType, requestedCount = 2, parsedCount = 2
+                ))
+        }
+        val vm = model(client = client); advanceUntilIdle()
+        vm.runAiAnalysis(AiAnalysisMode.FULL_RECOMMEND, 2); advanceUntilIdle()
+        assertEquals(target, vm.uiState.value.aiResult?.targetIssue)
+
+        vm.saveAiBetToPrediction(0)
+        assertEquals(target, vm.uiState.value.pendingTargetIssue)
+        vm.updatePendingTargetIssue("26149")
+        assertEquals("26149", vm.uiState.value.pendingTargetIssue)
+        vm.dismissPendingPredictions()
+
+        vm.saveAllAiBetsToPrediction()
+        assertEquals(target, vm.uiState.value.pendingTargetIssue)
+    }
+
     @Test fun changedAiWindowCancelsAndRejectsLateResponseAndRestoresSettings()=runTest {
         val gate=CompletableDeferred<Unit>()
         var captured:AiRecommendationRequest?=null

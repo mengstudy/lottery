@@ -645,6 +645,15 @@ class LotteryViewModel @JvmOverloads constructor(
         }
     }
 
+    fun updatePendingTargetIssue(value: String) {
+        if (value.length > 12 || value.any { it !in '0'..'9' }) return
+        _uiState.value = _uiState.value.copy(
+            pendingTargetIssue = value,
+            pendingEditedAtEpoch = System.currentTimeMillis(),
+            predictionSaveError = null
+        )
+    }
+
     fun confirmPendingPredictions(targetIssue: String, blueOverride: List<Int>? = null) {
         if (_uiState.value.isSavingPrediction) return
         val pending = _uiState.value.pendingPredictions

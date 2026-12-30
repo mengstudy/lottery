@@ -17,11 +17,11 @@ fun PendingPredictionDialog(
     state: LotteryUiState,
     onDismiss: () -> Unit,
     onConfirm: (String, List<Int>?) -> Unit,
+    onTargetIssueChange: (String) -> Unit,
     onEdited: () -> Unit
 ) {
     val drafts = state.pendingPredictions
     if (drafts.isEmpty()) return
-    var issue by rememberSaveable(state.pendingTargetIssue) { mutableStateOf(state.pendingTargetIssue) }
     var acknowledged by rememberSaveable(drafts.size, state.pendingTargetIssue) { mutableStateOf(false) }
     var blues by remember(drafts) { mutableStateOf(drafts.singleOrNull()?.blueBalls?.joinToString(" ").orEmpty()) }
     var inputError by remember { mutableStateOf<String?>(null) }
@@ -31,7 +31,7 @@ fun PendingPredictionDialog(
         title = { Text("确认保存 ${drafts.size} 条方案") },
         text = {
             Column(Modifier.heightIn(max = 430.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(value = issue, onValueChange = { issue = it; acknowledged = false; onEdited() },
+                OutlinedTextField(value = state.pendingTargetIssue, onValueChange = onTargetIssueChange,
                     label = { Text("官方目标期号") }, placeholder = { Text("请核对并填写期号") }, singleLine = true,
                     enabled = !state.isSavingPrediction)
                 Text("期号仅为本地递增建议；跨年、休市或数据较旧时请按官方公告填写。")
@@ -80,14 +80,14 @@ fun PendingPredictionDialog(
             }
         },
         confirmButton = {
-            TextButton(enabled = acknowledged && issue.isNotBlank() && !state.isSavingPrediction, onClick = {
+            TextButton(enabled = acknowledged && state.pendingTargetIssue.isNotBlank() && !state.isSavingPrediction, onClick = {
                 val override = if (editableBlues) {
                     val tokens = blues.trim().split(Regex("\\s+|,|，")).filter { it.isNotBlank() }
                     if (tokens.any { it.toIntOrNull() == null }) { inputError = "蓝球请输入数字"; return@TextButton }
                     tokens.map { it.toInt() }
                 } else null
                 inputError = null
-                onConfirm(issue, override)
+                onConfirm(state.pendingTargetIssue, override)
             }) { Text(if (state.isSavingPrediction) "正在保存…" else "确认保存") }
         },
         dismissButton = { TextButton(enabled = !state.isSavingPrediction, onClick = onDismiss) { Text("取消") } }
